@@ -77,6 +77,15 @@ public interface ITenantService {
         );
 
         /**
+         * Lấy tất cả khoa theo từng bệnh viện
+         * @param hospitalId
+         * @return List<Department>
+         */
+        List<Department> getAllDepartments(
+                String hospitalId
+        );
+
+        /**
          * Tạo mới một dịch vụ khám/y tế của bệnh viện (có thể gắn với một khoa hoặc để trống departmentId).
          * @param hospitalId
          * @param departmentId
