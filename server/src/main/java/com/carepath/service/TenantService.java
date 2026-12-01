@@ -16,6 +16,10 @@ import com.carepath.entities.ServiceEntity;
 import com.carepath.entities.enums.HospitalStatus;
 import com.carepath.exception.AppException;
 import com.carepath.exception.ErrorCode;
+import com.carepath.mapper.DepartmentMapper;
+import com.carepath.mapper.HospitalMapper;
+import com.carepath.mapper.HospitalPolicyMapper;
+import com.carepath.mapper.ServiceMapper;
 import com.carepath.repository.DepartmentRepository;
 import com.carepath.repository.HospitalPolicyRepository;
 import com.carepath.repository.HospitalRepository;
@@ -33,6 +37,10 @@ public class TenantService implements ITenantService {
     private final DepartmentRepository departmentRepository;
     private final ServiceRepository serviceRepository;
     private final HospitalPolicyRepository hospitalPolicyRepository;
+    private final HospitalMapper hospitalMapper;
+    private final DepartmentMapper departmentMapper;
+    private final ServiceMapper serviceMapper;
+    private final HospitalPolicyMapper hospitalPolicyMapper;
 
 	@Override
 	public Hospital createHospital(String code, String name, String address, String phone, String timezone) {
@@ -54,7 +62,7 @@ public class TenantService implements ITenantService {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
 
-		return toHospital(savedHospital);
+		return hospitalMapper.toHospital(savedHospital);
 	}
 
 	@Override
@@ -120,7 +128,7 @@ public class TenantService implements ITenantService {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
 
-		return toHospital(updated);
+		return hospitalMapper.toHospital(updated);
 	}
 
 	@Override
@@ -139,7 +147,7 @@ public class TenantService implements ITenantService {
 		HospitalEntity hospitalEntity = hospitalRepository.findById(id)
 				.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
-		return toHospital(hospitalEntity);
+		return hospitalMapper.toHospital(hospitalEntity);
 	}
 
 	@Override
@@ -165,7 +173,7 @@ public class TenantService implements ITenantService {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
-        return toDepartment(savedDepartment);
+        return departmentMapper.toDepartment(savedDepartment);
 	}
 
     @Override 
@@ -188,7 +196,7 @@ public class TenantService implements ITenantService {
 
         List<Department> list = new ArrayList<Department>();
         for(DepartmentEntity d: departments)
-            list.add(toDepartment(d));
+            list.add(departmentMapper.toDepartment(d));
 
         return list;
     }
@@ -227,7 +235,7 @@ public class TenantService implements ITenantService {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
-        return toService(saved);
+        return serviceMapper.toService(saved);
 	}
 
 	@Override
@@ -269,7 +277,7 @@ public class TenantService implements ITenantService {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
 
-		return toService(saved);
+		return serviceMapper.toService(saved);
 	}
 
 	@Override
@@ -334,7 +342,7 @@ public class TenantService implements ITenantService {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
 
-		return toHospitalPolicy(saved);
+		return hospitalPolicyMapper.toHospitalPolicy(saved);
 	}
 
 	@Override
@@ -378,7 +386,7 @@ public class TenantService implements ITenantService {
 					.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 		}
 
-		return toHospitalPolicy(policy);
+		return hospitalPolicyMapper.toHospitalPolicy(policy);
 	}
 
 	@Override
@@ -393,56 +401,5 @@ public class TenantService implements ITenantService {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'validatePolicyRule'");
 	}
-
-    private HospitalPolicy toHospitalPolicy(HospitalPolicyEntity policy) {
-        ZoneId zoneId = ZoneId.of(policy.getHospital().getTimezone());
-        return new HospitalPolicy(
-                policy.getId().toString(),
-                policy.getHospital().getId().toString(),
-                policy.getService() == null ? null : policy.getService().getId().toString(),
-                policy.getBookingAdvanceDays(),
-                policy.isAllowOverbooking(),
-                policy.getOverbookingLimitPct(),
-                policy.isPreventDuplicateBooking(),
-                policy.getCheckinEarlyMin(),
-                policy.getCheckinLateMin(),
-                policy.getCancelCutoffMin(),
-                policy.isAllowSelfCancelAfterCutoff(),
-                policy.getNoShowAfterMin(),
-                policy.isPriorityPolicyEnabled(),
-                policy.getCreatedAt().atZone(zoneId));
-    }
-
-    private Hospital toHospital(HospitalEntity hospitalEntity) {
-		ZoneId zoneId = ZoneId.of(hospitalEntity.getTimezone());
-		return new Hospital(
-				hospitalEntity.getId().toString(),
-				hospitalEntity.getCode(),
-				hospitalEntity.getName(),
-				hospitalEntity.getAddress(),
-				hospitalEntity.getPhone(),
-				hospitalEntity.getTimezone(),
-				hospitalEntity.getStatus(),
-				hospitalEntity.getCreatedAt().atZone(zoneId),
-				hospitalEntity.getUpdatedAt().atZone(zoneId));
-	}
-
-    private Department toDepartment(DepartmentEntity department) {
-        return new Department(department.getId().toString(), department.getHospital().getId().toString(), department.getCode(), department.getName(), department.getStatus());
-    }
-
-    private Service toService(ServiceEntity service) {
-        return new Service(
-            service.getId().toString(),
-            service.getHospital().getId().toString(),
-            service.getDepartment().getId().toString(),
-            service.getCode(),
-            service.getName(),
-            service.getDurationMin(),
-            service.getPrice(),
-            service.isRequiresDoctorSelection(),
-            service.getStatus()
-        );
-    }
 
 }
