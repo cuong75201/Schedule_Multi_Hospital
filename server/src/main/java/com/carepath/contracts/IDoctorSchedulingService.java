@@ -1,6 +1,5 @@
 package com.carepath.contracts;
 
-import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 
@@ -72,7 +71,7 @@ public interface IDoctorSchedulingService {
             String doctorId,
             String hospitalId,
             String departmentId, // Có thể null
-            LocalDate scheduleDate,
+            ZonedDateTime scheduleDate,
             Shift shift,
             ZonedDateTime startTime,
             ZonedDateTime endTime
