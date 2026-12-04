@@ -76,7 +76,7 @@ public class HospitalAppointmentController {
         UUID accountId = CurrentUser.requireUserAccountId(jwt);
         UUID staffId = hospitalAccess.requireAppointmentStaff(hospitalId, accountId).getId();
         String note = request == null ? null : request.note();
-        CheckIn result = checkInService.checkIn(appointmentId, CheckInMethod.STAFF, staffId.toString(), note, accountId);
+        CheckIn result = checkInService.checkIn(appointmentId, CheckInMethod.STAFF, staffId.toString(), note);
         return ApiResponse.<CheckIn>builder().result(result).build();
     }
 

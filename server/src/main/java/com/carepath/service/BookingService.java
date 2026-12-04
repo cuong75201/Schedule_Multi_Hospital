@@ -161,9 +161,6 @@ public class BookingService implements IBookingService {
     @Transactional
     public Appointment cancelAppointment(String appointmentId, String reason, UUID accountId) {
         UUID id = parseId(appointmentId);
-        if (accountId == null) {
-            throw new AppException(ErrorCode.UNAUTHENTICATE);
-        }
         PatientEntity patient = userAccountRepository.findById(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATE)).getPatient();
         AppointmentEntity appointment = appointmentRepository.findByIdAndPatient_Id(id, patient.getId())

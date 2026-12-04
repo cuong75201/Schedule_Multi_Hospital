@@ -3,6 +3,7 @@ package com.carepath.entities;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -55,6 +56,7 @@ public class CheckInEntity {
     @Column(nullable = false)
     private CheckInMethod method;
 
+    @CreationTimestamp 
     @Column(nullable = false, updatable = false)
     private LocalDateTime checkedInAt;
 

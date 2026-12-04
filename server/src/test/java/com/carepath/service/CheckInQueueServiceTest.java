@@ -74,7 +74,7 @@ class CheckInQueueServiceTest {
     @BeforeEach
     void setUp() {
         when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
-        when(appointments.findByIdAndPatient_Id(appointment.getId(), patient.getId()))
+        when(appointments.findByIdForUpdate(appointment.getId()))
                 .thenReturn(Optional.of(appointment));
         when(policies.findDefaultPolicy(hospital.getId())).thenReturn(Optional.of(HospitalPolicyEntity.builder().build()));
         when(checkIns.save(any(CheckInEntity.class))).thenAnswer(invocation -> {
@@ -96,7 +96,7 @@ class CheckInQueueServiceTest {
         when(queue.findLastPosition(hospital.getId(), window.getWindowDate())).thenReturn(3);
 
         var result = service.checkIn(appointment.getId().toString(), CheckInMethod.STAFF,
-                employee.getId().toString(), "Đã tiếp nhận", account.getId());
+                employee.getId().toString(), "Đã tiếp nhận");
 
         var checkIn = ArgumentCaptor.forClass(CheckInEntity.class);
         var entry = ArgumentCaptor.forClass(QueueEntryEntity.class);
@@ -107,7 +107,7 @@ class CheckInQueueServiceTest {
         assertTrue(result.isLate());
         assertTrue(checkIn.getValue().isLate());
         assertEquals("Đã tiếp nhận", checkIn.getValue().getNote());
-        assertEquals(employee.getId().toString(), result.checkedInById());
+        assertEquals(employee.getId(), result.checkedInById());
         assertEquals(appointment.getCheckedInAt(), checkIn.getValue().getCheckedInAt());
         assertEquals(AppointmentStatus.WAITING, appointment.getStatus());
         assertEquals(QueueStatus.WAITING, entry.getValue().getStatus());
@@ -140,10 +140,10 @@ class CheckInQueueServiceTest {
     }
 
     @Test
-    void rejectsMissingAccountId() {
+    void rejectsStaffCheckInWithoutStaffId() {
         var error = assertThrows(AppException.class, () -> service.checkIn(
-                appointment.getId().toString(), CheckInMethod.SELF, null, null, null));
-        assertEquals(ErrorCode.UNAUTHENTICATE, error.getErrorCode());
+                appointment.getId().toString(), CheckInMethod.STAFF, null, null));
+        assertEquals(ErrorCode.INVALID_KEY, error.getErrorCode());
         verifyNoInteractions(accounts, appointments, staff, checkIns, history, queue);
     }
 
@@ -382,7 +382,7 @@ class CheckInQueueServiceTest {
 
     private void assertRejectedWithoutChanges(ErrorCode expected) {
         var error = assertThrows(AppException.class, () -> service.checkIn(
-                appointment.getId().toString(), CheckInMethod.SELF, null, null, account.getId()));
+                appointment.getId().toString(), CheckInMethod.SELF, null, null));
         assertEquals(expected, error.getErrorCode());
         assertEquals(AppointmentStatus.BOOKED, appointment.getStatus());
         assertNull(appointment.getCheckedInAt());

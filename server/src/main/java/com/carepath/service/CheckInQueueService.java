@@ -63,27 +63,18 @@ public class CheckInQueueService implements ICheckInQueueService {
 
     @Override
     @Transactional
-    public CheckIn checkIn(String appointmentId, CheckInMethod method, String staffId, String note, UUID accountId) {
-        if (accountId == null) {
-            throw new AppException(ErrorCode.UNAUTHENTICATE);
-        }
-        if (method == null || (note != null && note.length() > 255)
-                || (method == CheckInMethod.STAFF ? staffId == null : staffId != null)) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
+    public CheckIn checkIn(String appointmentId, CheckInMethod method, String staffId, String note) {
 
         UUID id = parseId(appointmentId);
         HospitalStaffEntity staff = null;
         AppointmentEntity appointment;
         if (method == CheckInMethod.STAFF) {
-            staff = requireStaff(parseId(staffId), accountId);
+            staff = staffRepository.findById(parseId(staffId))
+                    .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
             appointment = appointmentRepository.findByIdAndHospitalIdForUpdate(id, staff.getHospital().getId())
                     .orElseThrow(() -> new AppException(ErrorCode.APPOINTMENT_NOT_FOUND));
         } else {
-            UserAccountEntity account = accountRepository.findById(accountId)
-                    .filter(user -> user.getStatus() == EntityStatus.ACTIVE)
-                    .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATE));
-            appointment = appointmentRepository.findByIdAndPatient_Id(id, account.getPatient().getId())
+            appointment = appointmentRepository.findByIdForUpdate(id)
                     .orElseThrow(() -> new AppException(ErrorCode.APPOINTMENT_NOT_FOUND));
         }
 
@@ -102,11 +93,22 @@ public class CheckInQueueService implements ICheckInQueueService {
         ZonedDateTime start = window.getStartTime().atZone(hospitalZone);
         ZonedDateTime now = ZonedDateTime.now(hospitalZone);
         int lateLimit = Math.min(policy.getCheckinLateMin(), policy.getNoShowAfterMin());
-        if (now.isBefore(start.minusMinutes(policy.getCheckinEarlyMin())) || now.isAfter(start.plusMinutes(lateLimit))) {
+        if (now.isBefore(start.minusMinutes(policy.getCheckinEarlyMin()))
+                || now.isAfter(start.plusMinutes(lateLimit))) {
             throw new AppException(ErrorCode.CHECK_IN_OUTSIDE_WINDOW);
         }
 
-        return recordCheckIn(appointment, method, staff, accountId, note, now, now.isAfter(start));
+        CheckInEntity checkIn = checkInRepository.save(CheckInEntity.builder()
+                .appointment(appointment)
+                .hospital(hospital)
+                .checkedInBy(staff)
+                .method(method)
+                .isLate(now.isAfter(start))
+                .note(note)
+                .build());
+        return new CheckIn(checkIn.getId(), checkIn.getAppointment().getId(),
+                checkIn.getHospital().getId(), staff == null ? null : staff.getId(),
+                checkIn.getMethod(), now, checkIn.isLate(), checkIn.getNote());
     }
 
     private HospitalPolicyEntity getCheckInPolicy(AppointmentEntity appointment) {
@@ -120,36 +122,17 @@ public class CheckInQueueService implements ICheckInQueueService {
         return policy;
     }
 
-    private CheckIn recordCheckIn(AppointmentEntity appointment, CheckInMethod method, HospitalStaffEntity staff,
-            UUID accountId, String note, ZonedDateTime now, boolean late) {
-        HospitalEntity hospital = appointment.getHospital();
-        LocalDateTime checkedInAt = now.withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
-        CheckInEntity checkIn = checkInRepository.save(CheckInEntity.builder()
-                .appointment(appointment)
-                .hospital(hospital)
-                .checkedInBy(staff)
-                .method(method)
-                .checkedInAt(checkedInAt)
-                .isLate(late)
-                .note(note)
-                .build());
 
-        appointment.setCheckedInAt(checkedInAt);
-        appointment.setStatus(AppointmentStatus.WAITING);
-        enqueueWaitingAppointment(appointment);
-        recordStatusChange(appointment, AppointmentStatus.BOOKED, accountId, note);
 
-        return new CheckIn(checkIn.getId().toString(), appointment.getId().toString(), hospital.getId().toString(),
-                staff == null ? null : staff.getId().toString(), method, now, late, note);
-    }
-
-    private HospitalStaffEntity requireStaff(UUID staffId, UUID accountId) {
-        return staffRepository.findById(staffId)
+    public boolean requireStaff(UUID staffId, UUID accountId) {
+        HospitalStaffEntity staffEntity = staffRepository.findById(staffId)
                 .filter(staff -> staff.getRole() == StaffRole.STAFF || staff.getRole() == StaffRole.ADMIN)
                 .filter(staff -> staff.getStatus() == EntityStatus.ACTIVE && staff.getUserAccount() != null
                         && accountId.equals(staff.getUserAccount().getId())
                         && staff.getUserAccount().getStatus() == EntityStatus.ACTIVE)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+
+        return true;
     }
 
     private UUID parseId(String value) {
@@ -208,8 +191,21 @@ public class CheckInQueueService implements ICheckInQueueService {
                     || appointment.getCheckedInAt() != null || checkInRepository.existsByAppointment_Id(id)) {
                 throw new AppException(ErrorCode.LATE_ARRIVAL_NOT_APPLICABLE);
             }
-            recordCheckIn(appointment, CheckInMethod.STAFF, staff, staff.getUserAccount().getId(),
-                    "Late arrival accepted by staff", now, true);
+            String note = "Late arrival accepted by staff";
+            LocalDateTime checkedInAt = now.withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+            checkInRepository.save(CheckInEntity.builder()
+                    .appointment(appointment)
+                    .hospital(hospital)
+                    .checkedInBy(staff)
+                    .method(CheckInMethod.STAFF)
+                    .checkedInAt(checkedInAt)
+                    .isLate(true)
+                    .note(note)
+                    .build());
+            appointment.setCheckedInAt(checkedInAt);
+            appointment.setStatus(AppointmentStatus.WAITING);
+            enqueueWaitingAppointment(appointment);
+            recordStatusChange(appointment, AppointmentStatus.BOOKED, staff.getUserAccount().getId(), note);
             return;
         }
         if (status != AppointmentStatus.WAITING
@@ -224,7 +220,8 @@ public class CheckInQueueService implements ICheckInQueueService {
             throw new AppException(ErrorCode.LATE_ARRIVAL_NOT_APPLICABLE);
         }
         switch (decision) {
-            case KEEP -> { /* Keep the current queue position. */ }
+            case KEEP -> {
+                /* Keep the current queue position. */ }
             case MOVE_TO_END -> {
                 int last = queueEntryRepository.findLastPosition(hospital.getId(), entry.getQueueDate());
                 if (!Objects.equals(entry.getQueuePosition(), last)) {
@@ -249,7 +246,8 @@ public class CheckInQueueService implements ICheckInQueueService {
         recordStatusChange(appointment, AppointmentStatus.WAITING, accountId, reason);
     }
 
-    private void recordStatusChange(AppointmentEntity appointment, AppointmentStatus fromStatus, UUID accountId, String note) {
+    private void recordStatusChange(AppointmentEntity appointment, AppointmentStatus fromStatus, UUID accountId,
+            String note) {
         historyRepository.save(AppointmentStatusHistoryEntity.builder()
                 .appointment(appointment)
                 .fromStatus(fromStatus)
@@ -315,7 +313,8 @@ public class CheckInQueueService implements ICheckInQueueService {
             throw new AppException(ErrorCode.INVALID_KEY);
         }
 
-        // Use the same lock as enqueue so check-in cannot change the queue during a reorder.
+        // Use the same lock as enqueue so check-in cannot change the queue during a
+        // reorder.
         HospitalEntity hospital = hospitalRepository.findByIdForQueueUpdate(id)
                 .orElseThrow(() -> new AppException(ErrorCode.HOSPITAL_NOT_FOUND));
         LocalDate date = queueDate.withZoneSameInstant(ZoneId.of(hospital.getTimezone())).toLocalDate();
@@ -398,7 +397,8 @@ public class CheckInQueueService implements ICheckInQueueService {
             throw new AppException(ErrorCode.INVALID_QUEUE_POSITIONS);
         }
         QueueEntryEntity entry = matches.get(0);
-        if (entry.getStatus() != QueueStatus.WAITING || entry.getAppointment().getStatus() != AppointmentStatus.WAITING) {
+        if (entry.getStatus() != QueueStatus.WAITING
+                || entry.getAppointment().getStatus() != AppointmentStatus.WAITING) {
             throw new AppException(ErrorCode.QUEUE_ENTRY_NOT_CALLABLE);
         }
         return updateQueueStatus(entry, QueueStatus.CALLED);
@@ -492,5 +492,6 @@ public class CheckInQueueService implements ICheckInQueueService {
                 .orElseThrow(() -> new AppException(ErrorCode.HOSPITAL_NOT_FOUND));
     }
 
-    private record LockedQueueEntry(AppointmentEntity appointment, QueueEntryEntity entry) {}
+    private record LockedQueueEntry(AppointmentEntity appointment, QueueEntryEntity entry) {
+    }
 }

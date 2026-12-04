@@ -1,6 +1,7 @@
 package com.carepath.controller;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -26,6 +27,8 @@ import com.carepath.contracts.IBookingService;
 import com.carepath.contracts.ICheckInQueueService;
 import com.carepath.entities.HospitalStaffEntity;
 import com.carepath.entities.enums.CheckInMethod;
+import com.carepath.exception.AppException;
+import com.carepath.exception.ErrorCode;
 import com.carepath.exception.GlobalExceptionHandler;
 
 class CheckInEndpointTest {
@@ -59,8 +62,21 @@ class CheckInEndpointTest {
         mvc.perform(post("/api/appointments/{appointmentId}/check-in", appointmentId))
                 .andExpect(status().isCreated());
 
-        verify(checkIns).checkIn(appointmentId.toString(), CheckInMethod.SELF, null, null, accountId);
+        var calls = inOrder(bookings, checkIns);
+        calls.verify(bookings).getAppointmentForAccount(appointmentId.toString(), accountId);
+        calls.verify(checkIns).checkIn(appointmentId.toString(), CheckInMethod.SELF, null, null);
         verifyNoInteractions(hospitalAccess);
+    }
+
+    @Test
+    void rejectsSelfCheckInWhenAppointmentDoesNotBelongToAccount() throws Exception {
+        when(bookings.getAppointmentForAccount(appointmentId.toString(), accountId))
+                .thenThrow(new AppException(ErrorCode.APPOINTMENT_NOT_FOUND));
+
+        mvc.perform(post("/api/appointments/{appointmentId}/check-in", appointmentId))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(checkIns);
     }
 
     @Test
@@ -73,7 +89,7 @@ class CheckInEndpointTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"Da tiep nhan\"}"))
                 .andExpect(status().isCreated());
 
-        verify(checkIns).checkIn(appointmentId.toString(), CheckInMethod.STAFF, staffId.toString(), "Da tiep nhan", accountId);
+        verify(checkIns).checkIn(appointmentId.toString(), CheckInMethod.STAFF, staffId.toString(), "Da tiep nhan");
     }
 
     @Test

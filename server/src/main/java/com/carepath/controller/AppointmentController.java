@@ -68,8 +68,9 @@ public class AppointmentController {
     public ApiResponse<CheckIn> checkIn(@PathVariable("appointmentId") String appointmentId,
             @Valid @RequestBody(required = false) CheckInRequest request, @AuthenticationPrincipal Jwt jwt) {
         UUID accountId = CurrentUser.requireUserAccountId(jwt);
+        bookingService.getAppointmentForAccount(appointmentId, accountId);
         String note = request == null ? null : request.note();
-        CheckIn result = checkInService.checkIn(appointmentId, CheckInMethod.SELF, null, note, accountId);
+        CheckIn result = checkInService.checkIn(appointmentId, CheckInMethod.SELF, null, note);
         return ApiResponse.<CheckIn>builder().result(result).build();
     }
 
