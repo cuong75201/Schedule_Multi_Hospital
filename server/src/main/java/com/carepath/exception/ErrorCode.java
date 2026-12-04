@@ -16,7 +16,7 @@ public enum ErrorCode {
     UNAUTHORIZED(1006, "You do not have permission", HttpStatus.FORBIDDEN),
     NOT_FOUND(404, "DATA NOT FOUND", HttpStatus.NOT_FOUND),
     CONFLICT(409, "DATA CONFLICT", HttpStatus.CONFLICT),
-
+    INVALID_HOSPITAL_DATA(1007, "Invalid hospital data", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;
