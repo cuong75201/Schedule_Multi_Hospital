@@ -1,8 +1,6 @@
 package com.carepath.service;
 
 import java.math.BigDecimal;
-import java.time.DateTimeException;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +43,6 @@ public class TenantService implements ITenantService {
 	@Override
 	public Hospital createHospital(String code, String name, String address, String phone, String timezone) {
 		String effectiveTimezone = timezone == null ? "Asia/Ho_Chi_Minh" : timezone;
-		ZoneId.of(effectiveTimezone);
 
 		HospitalEntity hospitalEntity = HospitalEntity.builder()
 				.code(code)
@@ -66,43 +63,8 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
-	public Hospital updateHospital(String hospitalId, String name, String address, String phone, String timezone, HospitalStatus status) {
-		if (hospitalId == null || hospitalId.isBlank()) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		UUID id;
-		try {
-			id = UUID.fromString(hospitalId);
-		} catch (IllegalArgumentException exception) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		if (name == null && address == null && phone == null && timezone == null && status == null) {
-			throw new AppException(ErrorCode.INVALID_HOSPITAL_DATA);
-		}
-
-		if (name != null && name.isBlank()) {
-			throw new AppException(ErrorCode.INVALID_HOSPITAL_DATA);
-		}
-		if (address != null && address.length() > 500) {
-			throw new AppException(ErrorCode.INVALID_HOSPITAL_DATA);
-		}
-		if (phone != null && phone.length() > 20) {
-			throw new AppException(ErrorCode.INVALID_HOSPITAL_DATA);
-		}
-		if (timezone != null) {
-			if (timezone.length() > 50) {
-				throw new AppException(ErrorCode.INVALID_HOSPITAL_DATA);
-			}
-			try {
-				ZoneId.of(timezone);
-			} catch (DateTimeException exception) {
-				throw new AppException(ErrorCode.INVALID_HOSPITAL_DATA);
-			}
-		}
-
-		HospitalEntity hospitalEntity = hospitalRepository.findById(id)
+	public Hospital updateHospital(UUID hospitalId, String name, String address, String phone, String timezone, HospitalStatus status) {
+		HospitalEntity hospitalEntity = hospitalRepository.findById(hospitalId)
 				.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
 		if (name != null) {
@@ -132,37 +94,16 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
-	public Hospital getHospitalScope(String hospitalId) {
-		if (hospitalId == null || hospitalId.isBlank()) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		UUID id;
-		try {
-			id = UUID.fromString(hospitalId);
-		} catch (IllegalArgumentException exception) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		HospitalEntity hospitalEntity = hospitalRepository.findById(id)
+	public Hospital getHospitalScope(UUID hospitalId) {
+		HospitalEntity hospitalEntity = hospitalRepository.findById(hospitalId)
 				.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
 		return hospitalMapper.toHospital(hospitalEntity);
 	}
 
 	@Override
-	public Department createDepartment(String hospitalId, String code, String name) {
-        if(hospitalId == null || hospitalId.isBlank())
-            throw new AppException(ErrorCode.INVALID_KEY);
-
-        UUID id;
-        try {
-            id = UUID.fromString(hospitalId);
-        } catch (IllegalArgumentException e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        HospitalEntity hospital = hospitalRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+	public Department createDepartment(UUID hospitalId, String code, String name) {
+        HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         DepartmentEntity department = DepartmentEntity.builder().hospital(hospital).code(code).name(name).build();
 
@@ -177,22 +118,12 @@ public class TenantService implements ITenantService {
 	}
 
     @Override 
-    public List<Department> getAllDepartments(String hospitalId) {
-        if(hospitalId == null || hospitalId.isBlank())
-            throw new AppException(ErrorCode.INVALID_KEY);
-
-        UUID id;
-        try {
-            id = UUID.fromString(hospitalId);
-        } catch (IllegalArgumentException e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        if (!hospitalRepository.existsById(id)) {
+    public List<Department> getAllDepartments(UUID hospitalId) {
+        if (!hospitalRepository.existsById(hospitalId)) {
             throw new AppException(ErrorCode.NOT_FOUND);
         }
 
-        List<DepartmentEntity> departments = departmentRepository.findAllByHospitalId(id);
+        List<DepartmentEntity> departments = departmentRepository.findAllByHospitalId(hospitalId);
 
         List<Department> list = new ArrayList<Department>();
         for(DepartmentEntity d: departments)
@@ -202,21 +133,10 @@ public class TenantService implements ITenantService {
     }
 
 	@Override
-	public Service createService(String hospitalId, String departmentId, String code, String name, Integer durationMin,
+	public Service createService(UUID hospitalId, UUID departmentId, String code, String name, Integer durationMin,
 			BigDecimal price, boolean requiresDoctorSelection) {
-		if(hospitalId == null || hospitalId.isBlank() || departmentId == null || departmentId.isBlank())
-            throw new AppException(ErrorCode.INVALID_KEY);
-
-        UUID hId, dId;
-        try {
-            hId = UUID.fromString(hospitalId);
-            dId = UUID.fromString(departmentId);
-        } catch (IllegalArgumentException e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        HospitalEntity hospital = hospitalRepository.findById(hId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        DepartmentEntity department = departmentRepository.findById(dId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        DepartmentEntity department = departmentRepository.findById(departmentId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         ServiceEntity service = ServiceEntity.builder()
             .hospital(hospital)
@@ -239,33 +159,21 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
-	public List<Service> getAllServicesByHospital(String hospitalId) {
+	public List<Service> getAllServicesByHospital(UUID hospitalId) {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'getAllServicesByHospital'");
 	}
 
 	@Override
-	public Service getService(String serviceId) {
+	public Service getService(UUID serviceId) {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'getService'");
 	}
 
 	@Override
-	public Service setServiceDoctorSelection(String hospitalId, String serviceId, boolean requiresDoctorSelection) {
-		if (hospitalId == null || hospitalId.isBlank() || serviceId == null || serviceId.isBlank()) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		UUID hId, sId;
-		try {
-			hId = UUID.fromString(hospitalId);
-			sId = UUID.fromString(serviceId);
-		} catch (IllegalArgumentException e) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		ServiceEntity service = serviceRepository.findById(sId)
-				.filter(s -> s.getHospital().getId().equals(hId))
+	public Service setServiceDoctorSelection(UUID hospitalId, UUID serviceId, boolean requiresDoctorSelection) {
+		ServiceEntity service = serviceRepository.findById(serviceId)
+				.filter(s -> s.getHospital().getId().equals(hospitalId))
 				.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
 		service.setRequiresDoctorSelection(requiresDoctorSelection);
@@ -281,45 +189,23 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
-	public HospitalPolicy upsertHospitalPolicy(String hospitalId, String serviceId, int bookingAdvanceDays,
+	public HospitalPolicy upsertHospitalPolicy(UUID hospitalId, UUID serviceId, int bookingAdvanceDays,
 			boolean allowOverbooking, BigDecimal overbookingLimitPct, boolean preventDuplicateBooking,
 			int checkinEarlyMin, int checkinLateMin, int cancelCutoffMin, boolean allowSelfCancelAfterCutoff,
 			int noShowAfterMin) {
-		if (hospitalId == null || hospitalId.isBlank()) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		UUID hId;
-		try {
-			hId = UUID.fromString(hospitalId);
-		} catch (IllegalArgumentException e) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		HospitalEntity hospital = hospitalRepository.findById(hId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+		HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
 		ServiceEntity service = null;
 		if (serviceId != null) {
-			if (serviceId.isBlank()) {
-				throw new AppException(ErrorCode.INVALID_KEY);
-			}
-
-			UUID sId;
-			try {
-				sId = UUID.fromString(serviceId);
-			} catch (IllegalArgumentException e) {
-				throw new AppException(ErrorCode.INVALID_KEY);
-			}
-
-			service = serviceRepository.findById(sId)
+			service = serviceRepository.findById(serviceId)
 					.filter(s -> s.getHospital().getId().equals(hospital.getId()))
 					.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 		}
 
 		ServiceEntity policyService = service;
 		HospitalPolicyEntity policy = (policyService == null
-				? hospitalPolicyRepository.findFirstByHospital_IdAndServiceIsNull(hId)
-				: hospitalPolicyRepository.findByHospital_IdAndService_Id(hId, policyService.getId()))
+				? hospitalPolicyRepository.findFirstByHospital_IdAndServiceIsNull(hospitalId)
+				: hospitalPolicyRepository.findByHospital_IdAndService_Id(hospitalId, policyService.getId()))
 				.orElseGet(() -> HospitalPolicyEntity.builder()
 						.hospital(hospital)
 						.service(policyService)
@@ -346,43 +232,25 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
-	public List<HospitalPolicy> getAllPoliciesByHospital(String hospitalId) {
+	public List<HospitalPolicy> getAllPoliciesByHospital(UUID hospitalId) {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'getAllPoliciesByHospital'");
 	}
 
 	@Override
-	public HospitalPolicy resolvePolicy(String hospitalId, String serviceId) {
-		if (hospitalId == null || hospitalId.isBlank()) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		UUID hId;
-		try {
-			hId = UUID.fromString(hospitalId);
-		} catch (IllegalArgumentException e) {
-			throw new AppException(ErrorCode.INVALID_KEY);
-		}
-
-		if (!hospitalRepository.existsById(hId)) {
+	public HospitalPolicy resolvePolicy(UUID hospitalId, UUID serviceId) {
+		if (!hospitalRepository.existsById(hospitalId)) {
 			throw new AppException(ErrorCode.NOT_FOUND);
 		}
 
 		HospitalPolicyEntity policy = null;
-		if (serviceId != null && !serviceId.isBlank()) {
-			UUID sId;
-			try {
-				sId = UUID.fromString(serviceId);
-			} catch (IllegalArgumentException e) {
-				throw new AppException(ErrorCode.INVALID_KEY);
-			}
-
-			policy = hospitalPolicyRepository.findByHospital_IdAndService_Id(hId, sId)
+		if (serviceId != null) {
+			policy = hospitalPolicyRepository.findByHospital_IdAndService_Id(hospitalId, serviceId)
 					.orElse(null);
 		}
 
 		if (policy == null) {
-			policy = hospitalPolicyRepository.findFirstByHospital_IdAndServiceIsNull(hId)
+			policy = hospitalPolicyRepository.findFirstByHospital_IdAndServiceIsNull(hospitalId)
 					.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 		}
 
@@ -390,13 +258,13 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
-	public void deleteServicePolicyOverride(String hospitalId, String serviceId) {
+	public void deleteServicePolicyOverride(UUID hospitalId, UUID serviceId) {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'deleteServicePolicyOverride'");
 	}
 
 	@Override
-	public PolicyCheckResult validatePolicyRule(String hospitalId, String serviceId, String actionType,
+	public PolicyCheckResult validatePolicyRule(UUID hospitalId, UUID serviceId, String actionType,
 			ZonedDateTime actionTime) {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'validatePolicyRule'");

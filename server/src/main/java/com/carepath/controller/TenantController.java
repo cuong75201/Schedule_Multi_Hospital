@@ -2,9 +2,11 @@ package com.carepath.controller;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +23,19 @@ import com.carepath.dto.response.ApiResponse;
 import com.carepath.entities.enums.HospitalStatus;
 
 import jakarta.annotation.Nullable;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
+@Validated
 @RestController 
 @RequestMapping ("/api/hospitals")
 public class TenantController {
@@ -31,25 +45,117 @@ public class TenantController {
         this.tenantService = tenantService;
     }
 
-    record HospitalRequest (String code, String name, String address, String phone, @Nullable String timezone) {}
-    record HospitalUpdateRequest (@Nullable String name, @Nullable String address, @Nullable String phone, @Nullable String timezone, @Nullable HospitalStatus status) {}
-    record DepartmentRequest(String code, String name) {}
-    record ServiceRequest(String departmentId, String code, String name, @Nullable Integer durationMin, @Nullable BigDecimal price, boolean requiresDoctorSelection) {}
-    record DoctorSelectionRequest(boolean requiresDoctorSelection) {}
+    record HospitalRequest (
+        @NotBlank(message = "Mã bệnh viện không được để trống")
+        @Size (max = 255, message = "Mã bệnh viện tối đa 255 ký tự")
+        String code, 
+
+        @NotBlank(message = "Tên bệnh viện không được để trống") 
+        @Size (max = 255, message = "Tên bệnh viện tối đa 255 ký tự")
+        String name, 
+
+        @Nullable 
+        @Size (max = 500, message = "Địa chi bệnh viện tối đa 500 ký tự")  
+        String address, 
+
+        @Nullable 
+        @Size (max = 20, message = "Số điện thoại bệnh viện tối đa 20 ký tự")
+        @Pattern(regexp = "(?:0|\\+84)[1-9][0-9]{8,9}", message = "Số điện thoại không hợp lệ")
+        String phone, 
+        
+        // Default asia/Ho_Chi_Minh trong HospitalEntity
+        @Nullable
+        String timezone
+    ) {}
+    record HospitalUpdateRequest (
+        @Nullable
+        @Size(max = 255, message = "Tên bệnh viện tối đa 255 ký tự")
+        String name,
+
+        @Nullable
+        @Size(max = 500, message = "Địa chỉ bệnh viện tối đa 500 ký tự")
+        String address,
+
+        @Nullable
+        @Size(max = 20, message = "Số điện thoại bệnh viện tối đa 20 ký tự")
+        @Pattern(regexp = "(?:0|\\+84)[1-9][0-9]{8,9}", message = "Số điện thoại không hợp lệ")
+        String phone,
+
+        @Nullable
+        String timezone,
+
+        @Nullable
+        HospitalStatus status
+    ) {}
+    record DepartmentRequest(
+        @NotBlank(message = "Mã khoa không được để trống")
+        @Size(max = 255, message = "Mã khoa tối đa 255 ký tự")
+        String code,
+
+        @NotBlank(message = "Tên khoa không được để trống")
+        @Size(max = 255, message = "Tên khoa tối đa 255 ký tự")
+        String name
+    ) {}
+    record ServiceRequest(
+        @NotNull(message = "Khoa không được để trống")
+        UUID departmentId,
+
+        @NotBlank(message = "Mã dịch vụ không được để trống")
+        @Size(max = 255, message = "Mã dịch vụ tối đa 255 ký tự")
+        String code,
+
+        @NotBlank(message = "Tên dịch vụ không được để trống")
+        @Size(max = 255, message = "Tên dịch vụ tối đa 255 ký tự")
+        String name,
+
+        @Nullable
+        @Positive(message = "Thời lượng phải lớn hơn 0")
+        Integer durationMin,
+
+        @Nullable
+        @PositiveOrZero(message = "Giá không được âm")
+        @Digits(integer = 12, fraction = 0, message = "Giá phải là số nguyên tối đa 12 chữ số")
+        BigDecimal price,
+
+        // Default false trong ServiceEntity
+        @Nullable
+        boolean requiresDoctorSelection
+    ) {}
+    record DoctorSelectionRequest(
+        @NotNull(message = "Vui lòng chọn cấu hình chọn bác sĩ")
+        Boolean requiresDoctorSelection
+    ) {}
     record HospitalPolicyRequest(
-            @Nullable String serviceId,
+            UUID serviceId,
+
+            @PositiveOrZero(message = "Số ngày đặt lịch trước không được âm")
             int bookingAdvanceDays,
+
             boolean allowOverbooking,
+
+            @DecimalMin(value = "0.0", message = "Tỷ lệ đặt vượt sức chứa không được âm")
+            @DecimalMax(value = "100.0", message = "Tỷ lệ đặt vượt sức chứa tối đa 100%")
+            @Digits(integer = 3, fraction = 2, message = "Tỷ lệ đặt vượt sức chứa tối đa 3 chữ số nguyên và 2 chữ số thập phân")
             BigDecimal overbookingLimitPct,
+
             boolean preventDuplicateBooking,
+
+            @PositiveOrZero(message = "Thời gian check-in sớm không được âm")
             int checkinEarlyMin,
+
+            @PositiveOrZero(message = "Thời gian check-in trễ không được âm")
             int checkinLateMin,
+
+            @PositiveOrZero(message = "Thời gian hủy trước giờ hẹn không được âm")
             int cancelCutoffMin,
+
             boolean allowSelfCancelAfterCutoff,
+
+            @PositiveOrZero(message = "Thời gian xác định vắng mặt không được âm")
             int noShowAfterMin) {}
     
     @PostMapping
-    public ResponseEntity<ApiResponse<Hospital>> createHospital(@RequestBody HospitalRequest request) {
+    public ResponseEntity<ApiResponse<Hospital>> createHospital(@Valid @RequestBody HospitalRequest request) {
         Hospital hospital = tenantService.createHospital(
                 request.code(),
                 request.name(),
@@ -67,7 +173,7 @@ public class TenantController {
     }
 
     @GetMapping ("/{id}")
-    public ResponseEntity<ApiResponse<Hospital>> getHospitalScope(@PathVariable("id") String hospitalId) {
+    public ResponseEntity<ApiResponse<Hospital>> getHospitalScope(@PathVariable("id") UUID hospitalId) {
         Hospital hospital = tenantService.getHospitalScope(hospitalId);
 
         ApiResponse<Hospital> body = ApiResponse.<Hospital>builder()
@@ -80,7 +186,7 @@ public class TenantController {
     }
 
     @PatchMapping ("/{id}")
-    public ResponseEntity<ApiResponse<Hospital>> updateHospital(@PathVariable("id") String hospitalId, @RequestBody HospitalUpdateRequest request) {
+    public ResponseEntity<ApiResponse<Hospital>> updateHospital(@PathVariable("id") UUID hospitalId, @Valid @RequestBody HospitalUpdateRequest request) {
         Hospital hospital = tenantService.updateHospital(
             hospitalId,
             request.name(),
@@ -100,7 +206,7 @@ public class TenantController {
     }
 
     @PostMapping ("/{id}/departments")
-    public ResponseEntity<ApiResponse<Department>> createDepartment(@PathVariable("id") String hospitalId, @RequestBody DepartmentRequest rq) {
+    public ResponseEntity<ApiResponse<Department>> createDepartment(@PathVariable("id") UUID hospitalId, @Valid @RequestBody DepartmentRequest rq) {
         Department department = tenantService.createDepartment(hospitalId, rq.code(), rq.name);
 
         ApiResponse<Department> body = ApiResponse.<Department>builder()
@@ -113,7 +219,7 @@ public class TenantController {
     }
 
     @GetMapping ("/{id}/departments")
-    public ResponseEntity<ApiResponse<List<Department>>> getAllDeparments(@PathVariable("id") String hospitalId) {
+    public ResponseEntity<ApiResponse<List<Department>>> getAllDeparments(@PathVariable("id") UUID hospitalId) {
         List<Department> departments = tenantService.getAllDepartments(hospitalId);
 
         ApiResponse<List<Department>> body = ApiResponse.<List<Department>>builder()
@@ -126,7 +232,7 @@ public class TenantController {
     }
 
     @PostMapping ("{id}/services")
-    public ResponseEntity<ApiResponse<Service>> createService(@PathVariable("id") String hospitalId, @RequestBody ServiceRequest rq ) {
+    public ResponseEntity<ApiResponse<Service>> createService(@PathVariable("id") UUID hospitalId, @Valid @RequestBody ServiceRequest rq ) {
         Service service = tenantService.createService(
             hospitalId, 
             rq.departmentId(),
@@ -148,9 +254,9 @@ public class TenantController {
 
     @PatchMapping ("/{hospitalId}/services/{serviceId}/doctor-selection")
     public ResponseEntity<ApiResponse<Service>> setServiceDoctorSelection(
-            @PathVariable("hospitalId") String hospitalId,
-            @PathVariable("serviceId") String serviceId,
-            @RequestBody DoctorSelectionRequest request) {
+            @PathVariable("hospitalId") UUID hospitalId,
+            @PathVariable("serviceId") UUID serviceId,
+            @Valid @RequestBody DoctorSelectionRequest request) {
         Service service = tenantService.setServiceDoctorSelection(
             hospitalId,
             serviceId,
@@ -168,8 +274,8 @@ public class TenantController {
 
     @PutMapping ("/{hospitalId}/policies")
     public ResponseEntity<ApiResponse<HospitalPolicy>> upsertHospitalPolicy(
-            @PathVariable("hospitalId") String hospitalId,
-            @RequestBody HospitalPolicyRequest request) {
+            @PathVariable("hospitalId") UUID hospitalId,
+            @Valid @RequestBody HospitalPolicyRequest request) {
         HospitalPolicy policy = tenantService.upsertHospitalPolicy(
             hospitalId,
             request.serviceId(),
@@ -195,9 +301,9 @@ public class TenantController {
 
     @PutMapping ("/{hospitalId}/services/{serviceId}/policy")
     public ResponseEntity<ApiResponse<HospitalPolicy>> upsertServicePolicy(
-            @PathVariable("hospitalId") String hospitalId,
-            @PathVariable("serviceId") String serviceId,
-            @RequestBody HospitalPolicyRequest request) {
+            @PathVariable("hospitalId") UUID hospitalId,
+            @PathVariable("serviceId") UUID serviceId,
+            @Valid @RequestBody HospitalPolicyRequest request) {
         HospitalPolicy policy = tenantService.upsertHospitalPolicy(
             hospitalId,
             serviceId,
@@ -223,8 +329,8 @@ public class TenantController {
 
     @GetMapping ("/{hospitalId}/policies/effective")
     public ResponseEntity<ApiResponse<HospitalPolicy>> resolvePolicy(
-            @PathVariable("hospitalId") String hospitalId,
-            @RequestParam(value = "serviceId", required = false) String serviceId) {
+            @PathVariable("hospitalId") UUID hospitalId,
+            @RequestParam(value = "serviceId", required = false) UUID serviceId) {
         HospitalPolicy policy = tenantService.resolvePolicy(hospitalId, serviceId);
 
         ApiResponse<HospitalPolicy> body = ApiResponse.<HospitalPolicy>builder()
