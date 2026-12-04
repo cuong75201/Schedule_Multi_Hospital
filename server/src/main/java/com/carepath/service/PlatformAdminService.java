@@ -61,12 +61,6 @@ public class PlatformAdminService implements IPlatformAdminService {
     }
 
     @Override
-    public PlatformAdmin authenticate(String username, String passwordHash) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'authenticate'");
-    }
-
-    @Override
     public List<HospitalWallet> viewAllWallets() {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'viewAllWallets'");
