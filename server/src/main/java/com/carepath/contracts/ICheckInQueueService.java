@@ -2,6 +2,7 @@ package com.carepath.contracts;
 
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import com.carepath.entities.enums.CheckInMethod;
 import com.carepath.entities.enums.QueueStatus;
@@ -18,23 +19,30 @@ public interface ICheckInQueueService {
 
     /**
      * Xác nhận bệnh nhân đã đến cơ sở y tế (Check-in): <br>
-     * - Kiểm tra Appointment.status == BOOKED và thời gian check-in hợp lệ theo HospitalPolicy (ITenantService.validatePolicyRule) <br>
-     * - Tạo bản ghi CheckIn (unique appointmentId), đánh dấu isLate nếu quá checkinLateMin. <br>
-     * - Cập nhật Appointment.status -> CHECKED_IN, ghi AppointmentStatusHistory và tạo QueueEntry (status = WAITING).
+     * - Chỉ nhận lịch BOOKED, trong khoảng từ giờ hẹn trừ checkinEarlyMin đến giờ hẹn cộng
+     *   checkinLateMin, không vượt quá ngưỡng noShowAfterMin. <br>
+     * - Tạo CheckIn duy nhất, đánh dấu isLate nếu sau giờ hẹn, dùng cùng thời điểm cho Appointment. <br>
+     * - Chuyển Appointment sang WAITING, ghi lịch sử và cấp số hàng đợi trong cùng transaction.
      * @param appointmentId
-     * @param method
-     * @param staffId
+     * @param method STAFF cần nhân viên đúng bệnh viện; SELF/KIOSK cần tài khoản bệnh nhân sở hữu lịch
+     * @param staffId ID HospitalStaff của người đăng nhập nếu là STAFF, null cho SELF/KIOSK
+     * @param note ghi chú tùy chọn, tối đa 255 ký tự
+     * @param accountId ID tài khoản lấy từ JWT đã xác thực ở controller, không lấy từ request body
      * @return CheckIn
      */
     CheckIn checkIn(
             String appointmentId,
-            CheckInMethod method,  // SELF | STAFF | KIOSK (khớp CheckInMethod enum)
-            String staffId  // Có thể null nếu bệnh nhân tự check-in qua Kiosk/App
+            CheckInMethod method,
+            String staffId,
+            String note,
+            UUID accountId
     );
 
     /**
      * Xử lý bệnh nhân đến trễ theo quyết định vận hành của bệnh viện:
      * giữ nguyên vị trí (KEEP), đưa xuống cuối hàng đợi (MOVE_TO_END) hoặc hủy lịch (CANCEL).
+     * STAFF/ADMIN có thể dùng MOVE_TO_END để tiếp nhận lịch BOOKED đã quá hạn check-in trong ngày hẹn.
+     * KEEP và CANCEL chỉ áp dụng cho lượt WAITING đã check-in trễ.
      * @param appointmentId
      * @param action
      */
@@ -42,6 +50,9 @@ public interface ICheckInQueueService {
             String appointmentId,
             String action // KEEP | MOVE_TO_END | CANCEL
     );
+
+    /** Xử lý đến trễ cho lịch thuộc bệnh viện được chỉ định. */
+    void handleLateArrival(UUID hospitalId, String appointmentId, String action);
 
     /**
      * Đánh dấu bệnh nhân không đến khám (NO_SHOW) khi vượt quá thời hạn noShowAfterMin trong HospitalPolicy;
@@ -54,19 +65,21 @@ public interface ICheckInQueueService {
     );
 
     /**
-     * Đưa một lượt khám vào trạng thái chờ trong hàng đợi (status = WAITING) và gán vị trí xếp hàng.
-     * @param queueEntryId
+     * Xếp lịch hẹn đang WAITING vào hàng đợi theo ngày tiếp nhận của bệnh viện.
+     * Giữ vị trí đã gán và đồng bộ cờ ưu tiên từ lịch hẹn.
+     * @param appointmentId
      * @return QueueEntry
      */
     QueueEntry enqueue(
-            String queueEntryId
+            String appointmentId
     );
 
     /**
-     * Sắp xếp lại thứ tự ưu tiên/vị trí (queuePosition) của danh sách lượt khám trong ngày theo quyết định của bệnh viện.
+     * STAFF/ADMIN của bệnh viện sắp xếp lại vị trí (queuePosition) của các lượt đang WAITING.
+     * Chỉ hoán đổi các vị trí đã cấp cho lượt WAITING, không đánh số lại từ 1.
      * @param hospitalId
-     * @param queueDate
-     * @param orderedIds
+     * @param queueDate ngày hàng đợi, tính theo múi giờ bệnh viện
+     * @param orderedIds toàn bộ QueueEntry.id đang WAITING, mỗi ID đúng một lần, theo thứ tự mong muốn
      * @return List<QueueEntry>
      */
     List<QueueEntry> reorderQueue(
@@ -76,7 +89,8 @@ public interface ICheckInQueueService {
     );
 
     /**
-     * Gọi lượt bệnh nhân tiếp theo trong hàng đợi của bệnh viện trong ngày (chuyển QueueStatus sang CALLED).
+     * STAFF/ADMIN gọi lượt WAITING có vị trí nhỏ nhất trong ngày của bệnh viện.
+     * Chỉ chuyển QueueStatus sang CALLED, không chuyển trạng thái lịch hẹn.
      * @param hospitalId
      * @param queueDate
      * @return QueueEntry
@@ -86,14 +100,24 @@ public interface ICheckInQueueService {
             ZonedDateTime queueDate
     );
 
+    /** Gọi lượt WAITING tại đúng vị trí và ngày tiếp nhận của bệnh viện. */
+    QueueEntry callByPosition(UUID hospitalId, ZonedDateTime queueDate, int position);
+
+    /** Bỏ qua lượt WAITING hoặc CALLED khi lịch hẹn vẫn đang WAITING. */
+    QueueEntry skipQueueEntry(UUID hospitalId, String queueEntryId);
+
     /**
-     * Đánh dấu hoàn thành lượt khám trong hàng đợi (chuyển QueueStatus sang DONE và đồng bộ Appointment).
+     * STAFF/ADMIN hoàn thành lượt CALLED hoặc IN_PROGRESS khi lịch hẹn đang IN_PROGRESS.
+     * Chuyển lượt sang DONE và lịch sang COMPLETED trong cùng transaction.
      * @param queueEntryId
      * @return QueueEntry
      */
     QueueEntry completeQueueEntry(
             String queueEntryId
     );
+
+    /** Hoàn thành lượt khám trong phạm vi bệnh viện được chỉ định. */
+    QueueEntry completeQueueEntry(UUID hospitalId, String queueEntryId);
 
 
     record CheckIn(
