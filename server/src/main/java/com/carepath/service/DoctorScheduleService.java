@@ -75,29 +75,18 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         try {
             saved = doctorRepository.save(entity);
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         return doctorMapper.toDoctor(saved);
     }
 
     @Override
-    public DoctorHospital attachDoctorToHospital(String doctorId, String hospitalId) {
-        if(doctorId == null || doctorId.isBlank() || hospitalId == null || hospitalId.isBlank())
-            throw new AppException(ErrorCode.INVALID_KEY);
+    public DoctorHospital attachDoctorToHospital(UUID doctorId, UUID hospitalId) {
+        DoctorEntity doctor = doctorRepository.findById(doctorId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
-        UUID dId, hId;
-        try {
-            dId = UUID.fromString(doctorId);
-            hId = UUID.fromString(hospitalId);
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        DoctorEntity doctor = doctorRepository.findById(dId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        HospitalEntity hospital = hospitalRepository.findById(hId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
-        DoctorHospitalId id = new DoctorHospitalId(dId, hId);
+        DoctorHospitalId id = new DoctorHospitalId(doctorId, hospitalId);
 
         DoctorHospitalEntity entity = DoctorHospitalEntity.builder()
             .id(id)
@@ -109,7 +98,7 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         try {
             saved = doctorHospitalRepository.save(entity);
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         return doctorHospitalMapper.toDoctorHospital(saved);
@@ -117,34 +106,19 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
     }
 
     @Override
-    public List<DoctorService> assignDoctorServices(String doctorId, String hospitalId, List<String> serviceIds) {
-        if(doctorId == null || doctorId.isBlank() || hospitalId == null || hospitalId.isBlank()
-                || serviceIds == null || serviceIds.isEmpty())
-            throw new AppException(ErrorCode.INVALID_KEY);
+    public List<DoctorService> assignDoctorServices(UUID doctorId, UUID hospitalId, List<UUID> serviceIds) {
+        Set<UUID> serviceUUIDs = new LinkedHashSet<UUID>(serviceIds);
 
-        UUID dId, hId;
-        Set<UUID> serviceUUIDs = new LinkedHashSet<UUID>();
-        try {
-            dId = UUID.fromString(doctorId);
-            hId = UUID.fromString(hospitalId);
-            for(String sId: serviceIds) {
-                if(sId == null || sId.isBlank()) throw new AppException(ErrorCode.INVALID_KEY);
-                serviceUUIDs.add(UUID.fromString(sId));
-            }
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        DoctorEntity doctor = doctorRepository.findById(dId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        HospitalEntity hospital = hospitalRepository.findById(hId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        DoctorHospitalId doctorHospitalId = new DoctorHospitalId(dId, hId);
+        DoctorEntity doctor = doctorRepository.findById(doctorId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        DoctorHospitalId doctorHospitalId = new DoctorHospitalId(doctorId, hospitalId);
         if(!doctorHospitalRepository.existsById(doctorHospitalId)) throw new AppException(ErrorCode.NOT_FOUND);
 
         List<UUID> serviceListUUID = new ArrayList<UUID>(serviceUUIDs);
-        List<ServiceEntity> services = serviceRepository.findAllByIdInAndHospital_Id(serviceListUUID, hId);
+        List<ServiceEntity> services = serviceRepository.findAllByIdInAndHospital_Id(serviceListUUID, hospitalId);
         if(services.size() != serviceUUIDs.size()) throw new AppException(ErrorCode.NOT_FOUND);
 
-        List<DoctorServiceEntity> existingAssignments = doctorServiceRepository.findAllByDoctor_IdAndHospital_Id(dId, hId);
+        List<DoctorServiceEntity> existingAssignments = doctorServiceRepository.findAllByDoctor_IdAndHospital_Id(doctorId, hospitalId);
         Set<UUID> existingServiceIds = new LinkedHashSet<UUID>();
         for(DoctorServiceEntity assignment: existingAssignments) {
             existingServiceIds.add(assignment.getService().getId());
@@ -164,7 +138,7 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         try {
             savedAssignments = doctorServiceRepository.saveAll(newAssignments);
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         List<DoctorServiceEntity> allAssignments = new ArrayList<DoctorServiceEntity>(existingAssignments);
@@ -178,34 +152,16 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
     }
 
     @Override
-    public DoctorSchedule createDoctorSchedule(String doctorId, String hospitalId, String departmentId,
+    public DoctorSchedule createDoctorSchedule(UUID doctorId, UUID hospitalId, UUID departmentId,
             ZonedDateTime scheduleDate, Shift shift, ZonedDateTime startTime, ZonedDateTime endTime) {
-        if(doctorId == null || doctorId.isBlank() || hospitalId == null || hospitalId.isBlank() || 
-            scheduleDate == null || shift == null || startTime == null || endTime == null)
-                throw new AppException(ErrorCode.INVALID_KEY);
-
-        UUID dId, hId;
-        try {
-            dId = UUID.fromString(doctorId);
-            hId = UUID.fromString(hospitalId);
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        DoctorEntity doctor = doctorRepository.findById(dId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        HospitalEntity hospital = hospitalRepository.findById(hId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        DoctorHospitalId doctorHospitalId = new DoctorHospitalId(dId, hId);
+        DoctorEntity doctor = doctorRepository.findById(doctorId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        DoctorHospitalId doctorHospitalId = new DoctorHospitalId(doctorId, hospitalId);
         if(!doctorHospitalRepository.existsById(doctorHospitalId)) throw new AppException(ErrorCode.NOT_FOUND);
 
         DepartmentEntity department = null;
-        if(departmentId != null && !departmentId.isBlank()) {
-            UUID dpId;
-            try {
-                dpId = UUID.fromString(departmentId);
-            } catch (Exception e) {
-                throw new AppException(ErrorCode.INVALID_KEY);
-            }
-            department = departmentRepository.findByIdAndHospital_Id(dpId, hId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        if(departmentId != null) {
+            department = departmentRepository.findByIdAndHospital_Id(departmentId, hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         }
 
         ZoneId zone = ZoneId.of(hospital.getTimezone());
@@ -220,10 +176,10 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         LocalTime end = localEnd.toLocalTime();
         if(!start.isBefore(end)) throw new AppException(ErrorCode.INVALID_KEY);
 
-        if(doctorScheduleRepository.existsByDoctor_IdAndHospital_IdAndScheduleDateAndShift(dId, hId, localScheduleDate, shift))
+        if(doctorScheduleRepository.existsByDoctor_IdAndHospital_IdAndScheduleDateAndShift(doctorId, hospitalId, localScheduleDate, shift))
             throw new AppException(ErrorCode.CONFLICT);
 
-        List<DoctorScheduleEntity> sameDaySchedules = doctorScheduleRepository.findAllByDoctor_IdAndHospital_IdAndScheduleDate(dId, hId, localScheduleDate);
+        List<DoctorScheduleEntity> sameDaySchedules = doctorScheduleRepository.findAllByDoctor_IdAndHospital_IdAndScheduleDate(doctorId, hospitalId, localScheduleDate);
         for(DoctorScheduleEntity existing: sameDaySchedules) {
             if(start.isBefore(existing.getEndTime()) && end.isAfter(existing.getStartTime()))
                 throw new AppException(ErrorCode.CONFLICT);
@@ -243,7 +199,7 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         try {
             saved = doctorScheduleRepository.save(entity);
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         return doctorScheduleMapper.toDoctorSchedule(saved);
@@ -251,18 +207,8 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
 
     @Override
     @Transactional
-    public DoctorSchedule setScheduleLeave(String scheduleId, String reason) {
-        if(scheduleId == null || scheduleId.isBlank() || reason == null || reason.isBlank())
-            throw new AppException(ErrorCode.INVALID_KEY);
-
-        UUID id;
-        try {
-            id = UUID.fromString(scheduleId);
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        DoctorScheduleEntity entity = doctorScheduleRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+    public DoctorSchedule setScheduleLeave(UUID scheduleId, String reason) {
+        DoctorScheduleEntity entity = doctorScheduleRepository.findById(scheduleId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if(entity.getStatus() == ScheduleStatus.LEAVE)
             throw new AppException(ErrorCode.CONFLICT);
@@ -274,7 +220,7 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         try {
             saved = doctorScheduleRepository.save(entity);
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         AuditLogEntity auditLog = AuditLogEntity.builder()
@@ -301,21 +247,11 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
     }
 
     @Override
-    public List<DoctorSchedule> getSchedulesByHospitalDate(String hospitalId, ZonedDateTime date) {
-        if(hospitalId == null || hospitalId.isBlank() || date == null)
-            throw new AppException(ErrorCode.INVALID_KEY);
-
-        UUID hId;
-        try {
-            hId = UUID.fromString(hospitalId);
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        HospitalEntity hospital = hospitalRepository.findById(hId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+    public List<DoctorSchedule> getSchedulesByHospitalDate(UUID hospitalId, ZonedDateTime date) {
+        HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         LocalDate localDate = date.withZoneSameInstant(ZoneId.of(hospital.getTimezone())).toLocalDate();
 
-        List<DoctorScheduleEntity> entities = doctorScheduleRepository.findAllByHospital_IdAndScheduleDate(hId, localDate);
+        List<DoctorScheduleEntity> entities = doctorScheduleRepository.findAllByHospital_IdAndScheduleDate(hospitalId, localDate);
 
         List<DoctorSchedule> schedules = new ArrayList<DoctorSchedule>();
         for(DoctorScheduleEntity entity: entities)
@@ -325,29 +261,16 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
     }
 
     @Override
-    public boolean isDoctorAvailableForService(String doctorId, String hospitalId, String serviceId) {
-        if(doctorId == null || doctorId.isBlank() || hospitalId == null || hospitalId.isBlank()
-                || serviceId == null || serviceId.isBlank())
-            throw new AppException(ErrorCode.INVALID_KEY);
-
-        UUID dId, hId, sId;
-        try {
-            dId = UUID.fromString(doctorId);
-            hId = UUID.fromString(hospitalId);
-            sId = UUID.fromString(serviceId);
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-
-        DoctorHospitalId doctorHospitalId = new DoctorHospitalId(dId, hId);
+    public boolean isDoctorAvailableForService(UUID doctorId, UUID hospitalId, UUID serviceId) {
+        DoctorHospitalId doctorHospitalId = new DoctorHospitalId(doctorId, hospitalId);
         DoctorHospitalEntity doctorHospital = doctorHospitalRepository.findById(doctorHospitalId).orElse(null);
         if(doctorHospital == null || doctorHospital.getStatus() != EntityStatus.ACTIVE)
             return false;
 
-        if(!doctorServiceRepository.existsByDoctor_IdAndHospital_IdAndService_Id(dId, hId, sId))
+        if(!doctorServiceRepository.existsByDoctor_IdAndHospital_IdAndService_Id(doctorId, hospitalId, serviceId))
             return false;
 
-        return doctorScheduleRepository.existsByDoctor_IdAndHospital_IdAndStatus(dId, hId, ScheduleStatus.ACTIVE);
+        return doctorScheduleRepository.existsByDoctor_IdAndHospital_IdAndStatus(doctorId, hospitalId, ScheduleStatus.ACTIVE);
     }
 
 }
