@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.List;
 
+import lombok.Builder;
+
 /**
  * IPlatformAdminService: Quản lý tài khoản quản trị viên nền tảng (Super Admin)
  * và quyền giám sát tổng thể ví, phí, công nợ của toàn bộ các bệnh viện trên hệ thống.
@@ -53,6 +55,7 @@ public interface IPlatformAdminService {
     List<MonthlyInvoice> viewAllDebts();
 
 
+    @Builder 
     record PlatformAdmin(
             String id,
             String username,
