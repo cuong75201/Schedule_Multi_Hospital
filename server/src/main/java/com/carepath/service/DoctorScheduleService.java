@@ -7,16 +7,13 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.carepath.contracts.IDoctorSchedulingService;
-import com.carepath.entities.AuditLogEntity;
 import com.carepath.entities.DepartmentEntity;
 import com.carepath.entities.DoctorEntity;
 import com.carepath.entities.DoctorHospitalEntity;
@@ -34,7 +31,6 @@ import com.carepath.mapper.DoctorHospitalMapper;
 import com.carepath.mapper.DoctorMapper;
 import com.carepath.mapper.DoctorScheduleMapper;
 import com.carepath.mapper.DoctorServiceMapper;
-import com.carepath.repository.AuditLogRepository;
 import com.carepath.repository.DepartmentRepository;
 import com.carepath.repository.DoctorHospitalRepository;
 import com.carepath.repository.DoctorRepository;
@@ -56,7 +52,6 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
     private final ServiceRepository serviceRepository;
     private final DepartmentRepository departmentRepository;
     private final DoctorScheduleRepository doctorScheduleRepository;
-    private final AuditLogRepository auditLogRepository;
     private final DoctorMapper doctorMapper;
     private final DoctorHospitalMapper doctorHospitalMapper;
     private final DoctorServiceMapper doctorServiceMapper;
@@ -213,7 +208,6 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         if(entity.getStatus() == ScheduleStatus.LEAVE)
             throw new AppException(ErrorCode.CONFLICT);
 
-        ScheduleStatus oldStatus = entity.getStatus();
         entity.setStatus(ScheduleStatus.LEAVE);
 
         DoctorScheduleEntity saved;
@@ -221,26 +215,6 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
             saved = doctorScheduleRepository.save(entity);
         } catch (Exception e) {
             throw new AppException(ErrorCode.CONFLICT);
-        }
-
-        AuditLogEntity auditLog = AuditLogEntity.builder()
-                .hospital(saved.getHospital())
-                .actorId("SYSTEM")
-                .actorType("SYSTEM")
-                .action("UPDATE")
-                .entityType("DoctorSchedule")
-                .entityId(saved.getId().toString())
-                .oldValue(Map.<String, Object>of("status", oldStatus.name()))
-                .newValue(Map.<String, Object>of(
-                        "status", saved.getStatus().name(),
-                        "reason", reason
-                ))
-                .build();
-
-        try {
-            auditLogRepository.save(auditLog);
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
         }
 
         return doctorScheduleMapper.toDoctorSchedule(saved);
