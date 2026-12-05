@@ -1,5 +1,6 @@
 package com.carepath.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,4 +25,10 @@ public interface HospitalPolicyRepository extends JpaRepository<HospitalPolicyEn
             limit 1
             """)
     Optional<HospitalPolicyEntity> findDefaultPolicy(@Param("hospitalId") UUID hospitalId);
+
+    Optional<HospitalPolicyEntity> findByHospital_IdAndService_Id(UUID hospitalId, UUID serviceId);
+
+    Optional<HospitalPolicyEntity> findFirstByHospital_IdAndServiceIsNull(UUID hospitalId);
+
+    List<HospitalPolicyEntity> findAllByHospital_Id(UUID hospitalId);
 }

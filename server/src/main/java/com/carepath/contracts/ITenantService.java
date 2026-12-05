@@ -3,6 +3,7 @@ package com.carepath.contracts;
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import com.carepath.entities.enums.EntityStatus;
 import com.carepath.entities.enums.HospitalStatus;
@@ -45,7 +46,7 @@ public interface ITenantService {
          * @return Hospital
          */
         Hospital updateHospital(
-                String hospitalId,
+                UUID hospitalId,
                 String name,
                 String address,
                 String phone,
@@ -59,7 +60,7 @@ public interface ITenantService {
          * @return Hospital
          */
         Hospital getHospitalScope(
-                String hospitalId
+                UUID hospitalId
         );
 
 
@@ -71,9 +72,18 @@ public interface ITenantService {
          * @return Department
          */
         Department createDepartment(
-                String hospitalId,
+                UUID hospitalId,
                 String code,
                 String name
+        );
+
+        /**
+         * Lấy tất cả khoa theo từng bệnh viện
+         * @param hospitalId
+         * @return List<Department>
+         */
+        List<Department> getAllDepartments(
+                UUID hospitalId
         );
 
         /**
@@ -88,8 +98,8 @@ public interface ITenantService {
          * @return Service
          */
         Service createService(
-                String hospitalId,
-                String departmentId, // Có thể null
+                UUID hospitalId,
+                UUID departmentId, // Có thể null
                 String code,
                 String name,
                 Integer durationMin, // Có thể null
@@ -103,7 +113,7 @@ public interface ITenantService {
          * @return List<Service>
          */
         List<Service> getAllServicesByHospital(
-                String hospitalId
+                UUID hospitalId
         );
 
         /**
@@ -112,7 +122,7 @@ public interface ITenantService {
         * @return Service
         */
         Service getService(
-                String serviceId
+                UUID serviceId
         );
 
         /**
@@ -123,8 +133,8 @@ public interface ITenantService {
          * @return Service
          */
         Service setServiceDoctorSelection(
-                String hospitalId,
-                String serviceId,
+                UUID hospitalId,
+                UUID serviceId,
                 boolean requiresDoctorSelection
         );
 
@@ -148,8 +158,8 @@ public interface ITenantService {
          * @return HospitalPolicy
          */
         HospitalPolicy upsertHospitalPolicy(
-                String hospitalId,
-                String serviceId, // Null nếu là chính sách mặc định toàn bệnh viện
+                UUID hospitalId,
+                UUID serviceId, // Null nếu là chính sách mặc định toàn bệnh viện
                 int bookingAdvanceDays,
                 boolean allowOverbooking,
                 BigDecimal overbookingLimitPct,
@@ -170,8 +180,8 @@ public interface ITenantService {
          * @return HospitalPolicy
          */
         HospitalPolicy resolvePolicy(
-                String hospitalId,
-                String serviceId
+                UUID hospitalId,
+                UUID serviceId
         );
 
         /**
@@ -180,7 +190,7 @@ public interface ITenantService {
          * @return List<HospitalPolicy>
          */
         List<HospitalPolicy> getAllPoliciesByHospital(
-                String hospitalId
+                UUID hospitalId
         );
 
         /**
@@ -190,8 +200,8 @@ public interface ITenantService {
          * @param serviceId
          */
         void deleteServicePolicyOverride(
-                String hospitalId,
-                String serviceId
+                UUID hospitalId,
+                UUID serviceId
         );
 
         /**
@@ -210,8 +220,8 @@ public interface ITenantService {
          * @return PolicyCheckResult
          */
         PolicyCheckResult validatePolicyRule(
-                String hospitalId,
-                String serviceId,
+                UUID hospitalId,
+                UUID serviceId,
                 String actionType, // BOOK | CANCEL | CHECK_IN
                 ZonedDateTime actionTime    // Thời gian thực hiện hành vi lúc đó
         );
@@ -231,7 +241,7 @@ public interface ITenantService {
 
         record Department(
                 String id,
-                String hospitalId,
+                UUID hospitalId,
                 String code,
                 String name,
                 EntityStatus status
@@ -239,8 +249,8 @@ public interface ITenantService {
 
         record Service(
                 String id,
-                String hospitalId,
-                String departmentId,
+                UUID hospitalId,
+                UUID departmentId,
                 String code,
                 String name,
                 Integer durationMin,
@@ -251,8 +261,8 @@ public interface ITenantService {
 
         record HospitalPolicy(
                 String id,
-                String hospitalId,
-                String serviceId,   // null nếu là chính sách mặc định
+                UUID hospitalId,
+                UUID serviceId,   // null nếu là chính sách mặc định
                 int bookingAdvanceDays,
                 boolean allowOverbooking,
                 BigDecimal overbookingLimitPct,

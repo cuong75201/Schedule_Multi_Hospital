@@ -1,8 +1,8 @@
 package com.carepath.contracts;
 
-import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import com.carepath.entities.enums.EntityStatus;
 import com.carepath.entities.enums.ScheduleStatus;
@@ -40,8 +40,8 @@ public interface IDoctorSchedulingService {
      * @return DoctorHospital
      */
     DoctorHospital attachDoctorToHospital(
-            String doctorId,
-            String hospitalId
+            UUID doctorId,
+            UUID hospitalId
     );
 
     /**
@@ -52,9 +52,9 @@ public interface IDoctorSchedulingService {
      * @return List<DoctorService>
      */
     List<DoctorService> assignDoctorServices(
-            String doctorId,
-            String hospitalId,
-            List<String> serviceIds 
+            UUID doctorId,
+            UUID hospitalId,
+            List<UUID> serviceIds 
     );
 
     /**
@@ -69,10 +69,10 @@ public interface IDoctorSchedulingService {
      * @return DoctorSchedule
      */
     DoctorSchedule createDoctorSchedule(
-            String doctorId,
-            String hospitalId,
-            String departmentId, // Có thể null
-            LocalDate scheduleDate,
+            UUID doctorId,
+            UUID hospitalId,
+            UUID departmentId, // Có thể null
+            ZonedDateTime scheduleDate,
             Shift shift,
             ZonedDateTime startTime,
             ZonedDateTime endTime
@@ -85,7 +85,7 @@ public interface IDoctorSchedulingService {
      * @return DoctorSchedule
      */
     DoctorSchedule setScheduleLeave(
-            String scheduleId,
+            UUID scheduleId,
             String reason
     );
 
@@ -96,7 +96,7 @@ public interface IDoctorSchedulingService {
      * @return List<DoctorSchedule>
      */
     List<DoctorSchedule> getSchedulesByHospitalDate(
-            String hospitalId,
+            UUID hospitalId,
             ZonedDateTime date
     );
 
@@ -109,9 +109,9 @@ public interface IDoctorSchedulingService {
      * @return boolean
      */
     boolean isDoctorAvailableForService(
-            String doctorId,
-            String hospitalId,
-            String serviceId
+            UUID doctorId,
+            UUID hospitalId,
+            UUID serviceId
     );
 
 
@@ -126,22 +126,22 @@ public interface IDoctorSchedulingService {
     ) {}
 
     record DoctorHospital(
-            String doctorId,
-            String hospitalId,
+            UUID doctorId,
+            UUID hospitalId,
             EntityStatus status // ACTIVE | INACTIVE | SUSPENDED
     ) {}
 
     record DoctorService(
-            String doctorId,
-            String serviceId,
-            String hospitalId
+            UUID doctorId,
+            UUID serviceId,
+            UUID hospitalId
     ) {}
 
     record DoctorSchedule(
             String id,
-            String doctorId,
-            String hospitalId,
-            String departmentId,
+            UUID doctorId,
+            UUID hospitalId,
+            UUID departmentId,
             ZonedDateTime scheduleDate,
             Shift shift, // MORNING | AFTERNOON | EVENING
             ZonedDateTime startTime,

@@ -26,46 +26,55 @@ import io.jsonwebtoken.io.Decoders;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-	private final String[] PUBLISH_ENDPOINTS = { "/api/users", "/api/auth/login", "/api/auth/login-admin" };
 
-	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity httpSecurity, JwtDecoder jwtDecoder,
-			AuthEntryPointJwt authEntryPointJwt) throws Exception {
-		httpSecurity.authorizeHttpRequests(request -> request.requestMatchers(HttpMethod.POST, PUBLISH_ENDPOINTS)
-				.permitAll().requestMatchers("/api/admin", "/api/admin/**")
-				.hasRole("SUPERADMIN").anyRequest().authenticated())
-				.exceptionHandling(ex -> ex.authenticationEntryPoint(authEntryPointJwt))
-				.oauth2ResourceServer(oauth2 -> oauth2
-						.jwt(jwt -> jwt.decoder(jwtDecoder))
-						.authenticationEntryPoint(authEntryPointJwt))
-				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-		httpSecurity.csrf(AbstractHttpConfigurer::disable).cors(AbstractHttpConfigurer::disable);
+    private final String[] PUBLISH_ENDPOINTS = {"/api/users", "/api/auth/login", "/api/auth/login-admin",};
 
-		return httpSecurity.build();
-	}
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity httpSecurity, JwtDecoder jwtDecoder,
+            AuthEntryPointJwt authEntryPointJwt) throws Exception {
+        httpSecurity.authorizeHttpRequests(request -> request
+                .requestMatchers(HttpMethod.POST, PUBLISH_ENDPOINTS)
+                .permitAll()
+				.requestMatchers(
+                    "/v3/api-docs/**",
+                    "/swagger-ui/**",
+                    "/swagger-ui.html"
+                ).permitAll()
+				.requestMatchers("/api/admin", "/api/admin/**")
+                .hasRole("SUPERADMIN")
+                .anyRequest().authenticated())
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(authEntryPointJwt))
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.decoder(jwtDecoder))
+                        .authenticationEntryPoint(authEntryPointJwt))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        httpSecurity.csrf(AbstractHttpConfigurer::disable).cors(AbstractHttpConfigurer::disable);
 
-	@Bean
-	public JwtDecoder jwtDecoder(@Value("${jwt.signerKey}") String encodedKey) {
-		byte[] key = Decoders.BASE64.decode(encodedKey);
-		return NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
-				.macAlgorithm(MacAlgorithm.HS256)
-				.build();
-	}
+        return httpSecurity.build();
+    }
 
-	@Bean
-	JwtAuthenticationConverter jwtAuthenticationConverter() {
-		var authorities = new JwtGrantedAuthoritiesConverter();
-		authorities.setAuthoritiesClaimName("accountType");
-		authorities.setAuthorityPrefix("ROLE_");
+    @Bean
+    public JwtDecoder jwtDecoder(@Value("${jwt.signerKey}") String encodedKey) {
+        byte[] key = Decoders.BASE64.decode(encodedKey);
+        return NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+    }
 
-		var converter = new JwtAuthenticationConverter();
-		converter.setJwtGrantedAuthoritiesConverter(authorities);
-		return converter;
-	}
+    @Bean
+    JwtAuthenticationConverter jwtAuthenticationConverter() {
+        var authorities = new JwtGrantedAuthoritiesConverter();
+        authorities.setAuthoritiesClaimName("accountType");
+        authorities.setAuthorityPrefix("ROLE_");
 
-	@Bean
-	public PasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder(10);
-	}
+        var converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        return converter;
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(10);
+    }
 
 }

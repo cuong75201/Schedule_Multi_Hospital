@@ -49,6 +49,9 @@ public enum ErrorCode {
     LATE_ARRIVAL_NOT_APPLICABLE(1039, "This appointment is not eligible for late-arrival handling", HttpStatus.CONFLICT),
     NO_SHOW_TOO_EARLY(1040, "The no-show deadline has not passed", HttpStatus.CONFLICT),
 
+    NOT_FOUND(404, "DATA NOT FOUND", HttpStatus.NOT_FOUND),
+    CONFLICT(409, "DATA CONFLICT", HttpStatus.CONFLICT),
+    INVALID_HOSPITAL_DATA(1041, "Invalid hospital data", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

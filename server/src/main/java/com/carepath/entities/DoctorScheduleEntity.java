@@ -25,7 +25,9 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "doctor_schedule", uniqueConstraints = {
@@ -34,6 +36,8 @@ import lombok.NoArgsConstructor;
 }, indexes = {
         @Index(name = "idx_doctor_schedule", columnList = "hospital_id,schedule_date")
 })
+@Getter 
+@Setter 
 @NoArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Builder
