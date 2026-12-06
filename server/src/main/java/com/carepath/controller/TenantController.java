@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -154,6 +157,18 @@ public class TenantController {
 
             @PositiveOrZero(message = "Thời gian xác định vắng mặt không được âm")
             int noShowAfterMin) {}
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<Hospital>>> getListHospital(
+            @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        ApiResponse<List<Hospital>> body = ApiResponse.<List<Hospital>>builder()
+                .status_code(HttpStatus.OK.value())
+                .message("Lấy danh sách bệnh viện thành công")
+                .result(tenantService.getListHospital(pageable))
+                .build();
+
+        return ResponseEntity.ok(body);
+    }
     
     @PostMapping
     public ResponseEntity<ApiResponse<Hospital>> createHospital(@Valid @RequestBody HospitalRequest request) {
@@ -230,6 +245,19 @@ public class TenantController {
             .build();
         
         return ResponseEntity.status(HttpStatus.OK).body(body);
+    }
+
+    @GetMapping("/{hospitalId}/services")
+    public ResponseEntity<ApiResponse<List<Service>>> getListService(
+            @PathVariable("hospitalId") UUID hospitalId,
+            @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        ApiResponse<List<Service>> body = ApiResponse.<List<Service>>builder()
+                .status_code(HttpStatus.OK.value())
+                .message("Danh sách dịch vụ của bệnh viện")
+                .result(tenantService.getListService(hospitalId, pageable))
+                .build();
+
+        return ResponseEntity.ok(body);
     }
 
     @PostMapping ("{id}/services")
