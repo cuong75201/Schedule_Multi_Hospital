@@ -27,7 +27,7 @@ public class HospitalAccess {
         }
 
         var jwt = token.getToken();
-        String username = jwt.getSubject(); // sub hiện là username trong CarePath
+        String username = jwt.getClaimAsString("username");
 
         if (!"USER".equals(jwt.getClaimAsString("accountType"))
                 || username == null || username.isBlank() || roleNames.length == 0) {
@@ -39,5 +39,31 @@ public class HospitalAccess {
         return staffRepository
                 .existsByHospital_IdAndUserAccount_UsernameAndRoleInAndStatusAndUserAccount_Status(
                         hospitalId, username, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
+    }
+
+    public boolean hasAnyRole(Authentication authentication, String... roleNames) {
+        if (!(authentication instanceof JwtAuthenticationToken token)
+                || !token.isAuthenticated()
+                || roleNames.length == 0) {
+            return false;
+        }
+
+        var jwt = token.getToken();
+        String accountType = jwt.getClaimAsString("accountType");
+
+        if ("SUPERADMIN".equals(accountType)) {
+            return true;
+        }
+
+        String username = jwt.getClaimAsString("username");
+        if (!"USER".equals(accountType) || username == null || username.isBlank()) {
+            return false;
+        }
+
+        var roles = Arrays.stream(roleNames).map(StaffRole::valueOf).toList();
+
+        return staffRepository
+                .existsByUserAccount_UsernameAndRoleInAndStatusAndUserAccount_Status(
+                        username, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
     }
 }
