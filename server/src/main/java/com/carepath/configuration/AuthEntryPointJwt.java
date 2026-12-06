@@ -24,7 +24,7 @@ public class AuthEntryPointJwt  implements AuthenticationEntryPoint{
                 ErrorCode errorCode = ErrorCode.UNAUTHENTICATE;
                 
                 response.setStatus(errorCode.getStatusCode().value());
-                response.setContentType(org.springframework.http.MediaType.APPLICATION_JSONL_VALUE);
+                response.setContentType(org.springframework.http.MediaType.APPLICATION_JSON_VALUE);
 
                 ApiResponse<?> res = ApiResponse.builder().status_code(errorCode.getCode()).message(errorCode.getMessage()).build();
 

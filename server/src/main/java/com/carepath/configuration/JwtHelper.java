@@ -48,6 +48,7 @@ public class JwtHelper {
                 .subject(userPrincipal.getAccountId().toString())
                 .claim("username", username)
                 .claim("accountType", accountType)
+                .claim("status", userPrincipal.getStatus().name())
                 .issuedAt(issuedAt)
                 .expiration(new Date(Instant.now().plus(JWT_EXP_SECOND, ChronoUnit.SECONDS).toEpochMilli()))
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
