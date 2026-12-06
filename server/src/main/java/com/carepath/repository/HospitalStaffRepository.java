@@ -20,6 +20,12 @@ public interface HospitalStaffRepository extends JpaRepository<HospitalStaffEnti
             EntityStatus staffStatus,
             EntityStatus accountStatus);
 
+    boolean existsByUserAccount_UsernameAndRoleInAndStatusAndUserAccount_Status(
+            String username,
+            Collection<StaffRole> roles,
+            EntityStatus staffStatus,
+            EntityStatus accountStatus);
+
     @EntityGraph(attributePaths = "hospital")
     List<HospitalStaffEntity> findAllByUserAccount_IdAndStatus(
             UUID accountId, EntityStatus status);
