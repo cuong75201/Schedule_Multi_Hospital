@@ -25,8 +25,8 @@ public interface HospitalPolicyMapper {
     }
 
     @Named("serviceId")
-    default String serviceId(HospitalPolicyEntity entity) {
-        return entity.getService() == null ? null : entity.getService().getId().toString();
+    default UUID serviceId(HospitalPolicyEntity entity) {
+        return entity.getService() == null ? null : entity.getService().getId();
     }
 
     @Named("createdAt")

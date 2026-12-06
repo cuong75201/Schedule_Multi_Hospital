@@ -83,6 +83,10 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
 
         DoctorHospitalId id = new DoctorHospitalId(doctorId, hospitalId);
 
+        if (doctorHospitalRepository.existsById(id)) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+
         DoctorHospitalEntity entity = DoctorHospitalEntity.builder()
             .id(id)
             .doctor(doctor)
@@ -91,7 +95,7 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
 
         DoctorHospitalEntity saved;
         try {
-            saved = doctorHospitalRepository.save(entity);
+            saved = doctorHospitalRepository.saveAndFlush(entity);
         } catch (Exception e) {
             throw new AppException(ErrorCode.CONFLICT);
         }

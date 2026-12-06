@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -81,6 +82,7 @@ public class DoctorScheduleController {
         @NotBlank(message = "Lý do nghỉ không được để trống")
         String reason) {}
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(authentication, 'ADMIN')")
     @PostMapping("/doctors")
     public ResponseEntity<ApiResponse<Doctor>> createDoctor(@Valid @RequestBody CreateDoctorRequest request) {
         Doctor doctor = doctorSchedulingService.createDoctor(
@@ -98,6 +100,7 @@ public class DoctorScheduleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @PreAuthorize("authentication.tokenAttributes['accountType'] == 'SUPERADMIN'")
     @PostMapping("/hospitals/{hospitalId}/doctors/{doctorId}")
     public ResponseEntity<ApiResponse<DoctorHospital>> attachDoctorToHospital(@PathVariable("hospitalId") UUID hospitalId, @PathVariable("doctorId") UUID doctorId) {
         DoctorHospital doctorHospital = doctorSchedulingService.attachDoctorToHospital(doctorId, hospitalId);
@@ -111,6 +114,7 @@ public class DoctorScheduleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PutMapping("/hospitals/{hospitalId}/doctors/{doctorId}/services")
     public ResponseEntity<ApiResponse<List<DoctorService>>> assignDoctorServices(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -130,6 +134,7 @@ public class DoctorScheduleController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PostMapping("/hospitals/{hospitalId}/doctors/{doctorId}/schedules")
     public ResponseEntity<ApiResponse<DoctorSchedule>> createDoctorSchedule(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -153,6 +158,7 @@ public class DoctorScheduleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping("/hospitals/{hospitalId}/schedules")
     public ResponseEntity<ApiResponse<List<DoctorSchedule>>> getSchedulesByHospitalDate(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -168,6 +174,7 @@ public class DoctorScheduleController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PatchMapping("/hospitals/{hospitalId}/schedules/{scheduleId}/leave")
     public ResponseEntity<ApiResponse<DoctorSchedule>> setScheduleLeave(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -184,6 +191,7 @@ public class DoctorScheduleController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping("/hospitals/{hospitalId}/doctors/{doctorId}/availability")
     public ResponseEntity<ApiResponse<Boolean>> isDoctorAvailableForService(
             @PathVariable("hospitalId") UUID hospitalId,
