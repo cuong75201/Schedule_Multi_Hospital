@@ -1,5 +1,8 @@
 package com.carepath.configuration;
 
+import java.util.List;
+import java.util.UUID;
+
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -13,12 +16,25 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import com.carepath.entities.enums.EntityStatus;
+import com.carepath.repository.PlatformAdminRepository;
+import com.carepath.repository.UserAccountRepository;
 
 import io.jsonwebtoken.io.Decoders;
 
@@ -27,7 +43,13 @@ import io.jsonwebtoken.io.Decoders;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private final String[] PUBLISH_ENDPOINTS = {"/api/users", "/api/auth/login", "/api/auth/login-admin",};
+    private final String[] PUBLISH_ENDPOINTS = { "/api/users", "/api/auth/login", "/api/auth/login-admin", };
+    private final String[] GET_PUBLISH_ENDPOINTS = { "/api/hospitals",
+            "/api/hospitals/{hospitalId}/services",
+            "/api/services",
+            "/v3/api-docs/**",
+            "/swagger-ui/**",
+            "/swagger-ui.html" };
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity httpSecurity, JwtDecoder jwtDecoder,
@@ -35,12 +57,9 @@ public class SecurityConfig {
         httpSecurity.authorizeHttpRequests(request -> request
                 .requestMatchers(HttpMethod.POST, PUBLISH_ENDPOINTS)
                 .permitAll()
-				.requestMatchers(
-                    "/v3/api-docs/**",
-                    "/swagger-ui/**",
-                    "/swagger-ui.html"
-                ).permitAll()
-				.requestMatchers("/api/admin", "/api/admin/**")
+                .requestMatchers(HttpMethod.GET, GET_PUBLISH_ENDPOINTS)
+                .permitAll()
+                .requestMatchers("/api/admin", "/api/admin/**")
                 .hasRole("SUPERADMIN")
                 .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authEntryPointJwt))
@@ -48,17 +67,70 @@ public class SecurityConfig {
                         .jwt(jwt -> jwt.decoder(jwtDecoder))
                         .authenticationEntryPoint(authEntryPointJwt))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        httpSecurity.csrf(AbstractHttpConfigurer::disable).cors(AbstractHttpConfigurer::disable);
+        httpSecurity.csrf(AbstractHttpConfigurer::disable)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()));
 
         return httpSecurity.build();
     }
 
+    private CorsConfigurationSource corsConfigurationSource() {
+        var config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of("http://localhost:5173"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
+    }
+
     @Bean
-    public JwtDecoder jwtDecoder(@Value("${jwt.signerKey}") String encodedKey) {
+    public JwtDecoder jwtDecoder(@Value("${jwt.signerKey}") String encodedKey,
+            OAuth2TokenValidator<Jwt> activeValidator) {
         byte[] key = Decoders.BASE64.decode(encodedKey);
-        return NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
+
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
+
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(),
+                activeValidator));
+        return decoder;
+    }
+
+    @Bean
+    OAuth2TokenValidator<Jwt> activeValidator(UserAccountRepository users, PlatformAdminRepository admins) {
+        return jwt -> {
+            String subject = jwt.getSubject();
+            if (subject == null || !(jwt.getClaims().get("accountType") instanceof String accountType)) {
+                return invalidAccount();
+            }
+
+            UUID accountId;
+            try {
+                accountId = UUID.fromString(subject);
+            } catch (IllegalArgumentException e) {
+                return invalidAccount();
+            }
+
+            boolean active = switch (accountType) {
+                case "USER" -> users.findById(accountId)
+                        .filter(user -> user.getStatus() == EntityStatus.ACTIVE)
+                        .isPresent();
+                case "SUPERADMIN" -> admins.findById(accountId)
+                        .filter(admin -> admin.getStatus() == EntityStatus.ACTIVE)
+                        .isPresent();
+                default -> false;
+            };
+
+            return active ? OAuth2TokenValidatorResult.success() : invalidAccount();
+        };
+    }
+
+    private static OAuth2TokenValidatorResult invalidAccount() {
+        return OAuth2TokenValidatorResult.failure(
+                new OAuth2Error("invalid_token", "Tài khoản không hợp lệ hoặc đã bị vô hiệu hóa", null));
     }
 
     @Bean

@@ -24,6 +24,7 @@ import com.carepath.repository.HospitalRepository;
 import com.carepath.repository.ServiceRepository;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,7 @@ public class TenantService implements ITenantService {
     private final DepartmentMapper departmentMapper;
     private final ServiceMapper serviceMapper;
     private final HospitalPolicyMapper hospitalPolicyMapper;
+
 
 	@Override
 	public Hospital createHospital(String code, String name, String address, String phone, String timezone) {
@@ -159,9 +161,20 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
-	public List<Service> getAllServicesByHospital(UUID hospitalId) {
-		// TODO Auto-generated method stub
-		throw new UnsupportedOperationException("Unimplemented method 'getAllServicesByHospital'");
+	public List<Service> getListService(UUID hospitalId, Pageable pageable) {
+		if (!hospitalRepository.existsById(hospitalId)) {
+			throw new AppException(ErrorCode.NOT_FOUND);
+		}
+		return serviceRepository.findAllByHospital_Id(hospitalId, pageable)
+				.map(serviceMapper::toService)
+				.getContent();
+	}
+
+	@Override
+	public List<Service> getAllServices(Pageable pageable) {
+		return serviceRepository.findAll(pageable)
+				.map(serviceMapper::toService)
+				.getContent();
 	}
 
 	@Override
@@ -268,6 +281,13 @@ public class TenantService implements ITenantService {
 			ZonedDateTime actionTime) {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'validatePolicyRule'");
+	}
+
+	@Override
+	public List<Hospital> getListHospital(Pageable pageable) {
+		return hospitalRepository.findAll(pageable)
+				.map(hospitalMapper::toHospital)
+				.getContent();
 	}
 
 }
