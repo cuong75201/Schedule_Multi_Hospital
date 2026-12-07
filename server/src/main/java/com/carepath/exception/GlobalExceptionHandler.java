@@ -1,20 +1,18 @@
 package com.carepath.exception;
 
+import java.nio.file.AccessDeniedException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import com.carepath.dto.response.ApiResponse;
 
-import jakarta.persistence.OptimisticLockException;
 import lombok.extern.slf4j.Slf4j;
 
 @ControllerAdvice
@@ -39,11 +37,6 @@ public class GlobalExceptionHandler {
         apiResponse.setMessage(errorCode.getMessage());
 
         return ResponseEntity.status(errorCode.getStatusCode()).body(apiResponse);
-    }
-
-    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
-    ResponseEntity<ApiResponse> handleOptimisticLock() {
-        return handleAppException(new AppException(ErrorCode.CONCURRENT_UPDATE));
     }
 
     @ExceptionHandler(value = MethodArgumentNotValidException.class)

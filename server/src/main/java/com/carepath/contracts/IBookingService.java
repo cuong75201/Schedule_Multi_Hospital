@@ -2,7 +2,6 @@ package com.carepath.contracts;
 
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.UUID;
 
 import com.carepath.entities.enums.AppointmentStatus;
 
@@ -15,10 +14,6 @@ import com.carepath.entities.enums.AppointmentStatus;
  * - Bảng tham chiếu & đồng bộ: ReceptionWindow, HospitalPolicy, Service, Patient, NotificationOutbox
  */
 public interface IBookingService {
-
-        List<Appointment> getAppointmentsForAccount(UUID accountId);
-
-        Appointment getAppointmentForAccount(String appointmentId, UUID accountId);
 
         /**
         * Bệnh nhân đặt lịch khám trực tuyến
@@ -34,26 +29,26 @@ public interface IBookingService {
         */
         Appointment createOnlineBooking(
                 String patientId,
-                String windowId
+                String hospitalId,
+                String serviceId,
+                String windowId,
+                String doctorId // Có thể null nếu Service.requiresDoctorSelection = false
         );
 
-        Appointment createOnlineBookingForAccount(UUID accountId, UUID windowId);
-
         /**
-         * Bệnh nhân tự hủy lịch theo thời hạn quy định trong HospitalPolicy.
+        * Hủy lịch khám bởi Bệnh nhân, Bệnh viện hoặc Hệ thống:
+        * - Nếu actorType = PATIENT: kiểm tra thời hạn cancelCutoffMin theo HospitalPolicy (ITenantService.validatePolicyRule).
+        * - Chuyển status sang CANCELLED, giảm CapacityCounter.bookedCount, ghi lịch sử và gửi thông báo.
         * @param appointmentId
-         * @param reason
-         * @param accountId tài khoản bệnh nhân đang đăng nhập
+        * @param actorType
+        * @param reason
         * @return Appointment
         */
         Appointment cancelAppointment(
                 String appointmentId,
-                String reason,
-                UUID accountId
+                String actorType, // PATIENT | HOSPITAL | SYSTEM (khớp CancelledBy enum)
+                String reason
         );
-
-        /** Hủy lịch theo yêu cầu của nhân viên có quyền tại bệnh viện sở hữu lịch. */
-        Appointment cancelAppointmentByStaff(UUID hospitalId, String appointmentId, String reason);
 
         /**
         * Đổi lịch khám sang khung tiếp nhận mới (2-phase optimistic counter):
@@ -62,13 +57,13 @@ public interface IBookingService {
         * - Giảm CapacityCounter khung cũ và tăng CapacityCounter khung mới.
         * @param appointmentId
         * @param newWindowId
-         * @param accountId tài khoản bệnh nhân đang đăng nhập
+        * @param newDoctorId
         * @return Appointment
         */
         Appointment rescheduleAppointment(
                 String appointmentId,
                 String newWindowId,
-                UUID accountId
+                String newDoctorId // Có thể null
         );
 
         /**
