@@ -63,7 +63,7 @@ public class HospitalAccess {
         var roles = Arrays.stream(roleNames).map(StaffRole::valueOf).toList();
 
         return staffRepository
-                .existsByUserAccount_UsernameAndRoleInAndStatusAndUserAccount_Status(
+                .existsStaffAssignmentForUserWithAnyRole(
                         username, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
     }
 }
