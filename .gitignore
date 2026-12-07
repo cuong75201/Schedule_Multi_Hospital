@@ -39,3 +39,4 @@ application-local.yaml
 .settings/
 .DS_Store
 Thumbs.db
+server/src/main/resources/db/create.sql

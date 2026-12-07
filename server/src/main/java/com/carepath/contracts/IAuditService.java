@@ -1,6 +1,7 @@
 package com.carepath.contracts;
 
 import java.time.ZonedDateTime;
+import java.util.Map;
 
 /**
  * IAuditService: Quản lý nhật ký kiểm toán toàn hệ thống, ghi nhận mọi thao tác
@@ -25,14 +26,14 @@ public interface IAuditService {
      * @return AuditLog
      */
     AuditLog log(
-            String hospitalId, // Có thể null nếu thao tác ở cấp toàn nền tảng (Super Admin / System)
+            Long hospitalId, // Có thể null nếu thao tác ở cấp toàn nền tảng (Super Admin / System)
             String actorId,    // ID người thực hiện hoặc "SYSTEM"
             String actorType,  // PATIENT | STAFF | PLATFORM_ADMIN | SYSTEM
             String action,     // CREATE | UPDATE | DELETE | CANCEL | SUSPEND...
             String entityType, // Tên thực thể bị tác động: Appointment, HospitalPolicy, ReceptionWindow...
             String entityId,   // ID bản ghi bị tác động
-            String oldValue,   // Chuỗi JSON dữ liệu trước khi thay đổi (có thể null)
-            String newValue    // Chuỗi JSON dữ liệu sau khi thay đổi (có thể null)
+            Map<String, Object> oldValue,   // Chuỗi JSON dữ liệu trước khi thay đổi (có thể null)
+            Map<String, Object> newValue    // Chuỗi JSON dữ liệu sau khi thay đổi (có thể null)
     );
 
 
@@ -44,8 +45,8 @@ public interface IAuditService {
             String action,
             String entityType,
             String entityId,
-            String oldValue, // JSON string
-            String newValue, // JSON string
+            Map<String, Object> oldValue,
+            Map<String, Object> newValue,
             ZonedDateTime createdAt
     ) {}
 }
