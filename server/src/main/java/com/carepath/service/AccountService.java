@@ -1,5 +1,6 @@
 package com.carepath.service;
 
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service 
 @RequiredArgsConstructor 
-public class AccountService {
+public class AccountService{
     private final UserAccountRepository userRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
@@ -37,5 +38,6 @@ public class AccountService {
         }
         return userMapper.toRegisterResponse(user);
     }
-    
+
+
 }

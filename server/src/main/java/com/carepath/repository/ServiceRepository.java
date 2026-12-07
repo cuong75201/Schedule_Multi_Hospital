@@ -19,5 +19,4 @@ public interface ServiceRepository extends JpaRepository<ServiceEntity, UUID> {
     Page<ServiceEntity> findAllByHospital_Id(UUID hospitalId, Pageable pageable);
 
     List<ServiceEntity> findAllByIdInAndHospital_Id(List<UUID> serviceUUIDs, UUID hospitalId);
-
 }
