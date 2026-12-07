@@ -1,19 +1,14 @@
 package com.carepath.configuration;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-import com.carepath.entities.HospitalStaffEntity;
 import com.carepath.entities.enums.EntityStatus;
 import com.carepath.entities.enums.StaffRole;
-import com.carepath.exception.AppException;
-import com.carepath.exception.ErrorCode;
 import com.carepath.repository.HospitalStaffRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -22,25 +17,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor 
 public class HospitalAccess {
     private final HospitalStaffRepository staffRepository;
-
-    public HospitalStaffEntity requireAppointmentStaff(UUID hospitalId) {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (!(authentication instanceof JwtAuthenticationToken token) || !token.isAuthenticated()) {
-            throw new AppException(ErrorCode.UNAUTHENTICATE);
-        }
-        return requireAppointmentStaff(hospitalId, CurrentUser.requireUserAccountId(token.getToken()));
-    }
-
-    public HospitalStaffEntity requireAppointmentStaff(UUID hospitalId, UUID accountId) {
-        if (accountId == null) {
-            throw new AppException(ErrorCode.UNAUTHENTICATE);
-        }
-        return staffRepository
-                .findFirstByHospital_IdAndUserAccount_IdAndRoleInAndStatusAndUserAccount_StatusOrderByIdAsc(
-                        hospitalId, accountId, List.of(StaffRole.STAFF, StaffRole.ADMIN),
-                        EntityStatus.ACTIVE, EntityStatus.ACTIVE)
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
-    }
 
     public boolean hasAnyRole(UUID hospitalId, Authentication authentication,
                               String... roleNames) {
@@ -51,23 +27,17 @@ public class HospitalAccess {
         }
 
         var jwt = token.getToken();
-        String subject = jwt.getSubject();
+        String username = jwt.getSubject(); // sub hiện là username trong CarePath
 
         if (!"USER".equals(jwt.getClaimAsString("accountType"))
-                || subject == null || roleNames.length == 0) {
+                || username == null || username.isBlank() || roleNames.length == 0) {
             return false;
         }
 
-        UUID accountId;
-        try {
-            accountId = UUID.fromString(subject);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
         var roles = Arrays.stream(roleNames).map(StaffRole::valueOf).toList();
 
         return staffRepository
-                .existsByHospital_IdAndUserAccount_IdAndRoleInAndStatusAndUserAccount_Status(
-                        hospitalId, accountId, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
+                .existsByHospital_IdAndUserAccount_UsernameAndRoleInAndStatusAndUserAccount_Status(
+                        hospitalId, username, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
     }
 }

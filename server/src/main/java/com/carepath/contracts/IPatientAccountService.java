@@ -12,15 +12,44 @@ import java.time.ZonedDateTime;
 public interface IPatientAccountService {
 
     /**
+     * Khởi tạo hồ sơ hành chính bệnh nhân
+     * @param fullName
+     * @param dob
+     * @param gender
+     * @param phone
+     * @param email
+     * @return Patient
+     */
+    Patient createPatient(
+            String fullName,
+            ZonedDateTime dob,  // Có thể null (khớp Patient.dateOfBirth)
+            String gender,  // Có thể null
+            String phone,
+            String email    // Có thể null
+    );
+
+    /**
+     * Tạo tài khoản đăng nhập cho bệnh nhân (ràng buộc duy nhất 1-1 theo patientId).
+     * @param patientId
+     * @param username
+     * @param passwordHash
+     * @return UserAccount
+     */
+    UserAccount createUserAccount(
+            String patientId,
+            String username,
+            String passwordHash
+    );
+
+    /**
      * Xác thực tài khoản bệnh nhân bằng mã OTP hoặc token email (cập nhật isVerified = true, verifiedAt).
      * @param accountId
      * @param otpOrEmailToken
      * @return UserAccount
      */
-
-    UserAccount verifyAccountbyEmailOtp(
+    UserAccount verifyAccount(
             String accountId,
-            String emailToken
+            String otpOrEmailToken
     );
 
     /**

@@ -17,7 +17,6 @@ import com.carepath.entities.enums.EntityStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 
-
 @AllArgsConstructor
 @Builder
 public class UserDetailsImpl implements UserDetails {
