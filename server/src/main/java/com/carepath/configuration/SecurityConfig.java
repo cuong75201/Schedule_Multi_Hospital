@@ -46,7 +46,14 @@ public class SecurityConfig {
     private final String[] PUBLISH_ENDPOINTS = { "/api/users", "/api/auth/login", "/api/auth/login-admin", };
     private final String[] GET_PUBLISH_ENDPOINTS = { "/api/hospitals",
             "/api/hospitals/{hospitalId}/services",
+            "/api/hospitals/{hospitalId}/departments",
+            "/api/hospitals/{hospitalId}/policies/effective",
+            "/api/hospitals/{hospitalId}/schedules",
+            "/api/hospitals/{hospitalId}/doctors/{doctorId}/availability",
+            "/api/reception-windows/hospitals/{hospitalId}/services/{serviceId}/reception-windows",
+            "/api/reception-windows/{windowId}/available-capacity",
             "/api/services",
+            "/api/services/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html" };

@@ -1,10 +1,12 @@
 # API CarePath
 
-Tài liệu liệt kê **26 endpoint đang có trong backend**. Các ID trong URL là UUID. Thay ID, ngày giờ và dữ liệu minh họa bằng dữ liệu thực tế khi gọi.
+Tài liệu liệt kê **43 endpoint nghiệp vụ đang có trong backend**. Các ID trong URL là UUID. Thay ID, ngày giờ và dữ liệu minh họa bằng dữ liệu thực tế khi gọi.
+
+- Khi chạy backend local: [Swagger UI](http://localhost:8080/swagger-ui/index.html) · [OpenAPI JSON](http://localhost:8080/v3/api-docs).
 
 - Trừ ba API công khai (`POST /api/users`, `POST /api/auth/login`, `POST /api/auth/login-admin`), gửi header `Authorization: Bearer <JWT>`. Với request có JSON, gửi thêm `Content-Type: application/json`.
-- API quản lý lịch và hàng đợi của bệnh viện yêu cầu `STAFF` hoặc `ADMIN` đang hoạt động của đúng bệnh viện. `SUPERADMIN` là vai trò quản trị nền tảng, không thay thế quyền nhân sự bệnh viện.
-- Thành công có dữ liệu dùng `ApiResponse`, ví dụ `{"status_code":1000,"message":null,"result":{...}}`. Các ô **Response** bên dưới mô tả HTTP status và nội dung `result`. `204` không có body. Lỗi nghiệp vụ dùng mã số trong `status_code` và thông báo trong `message`; ví dụ lỗi trùng lịch trả HTTP `409` với `status_code: 1029` (`DUPLICATE_BOOKING`). Thiếu JWT hợp lệ thường trả `401`, không đủ quyền trả `403`.
+- API quản lý lịch **hẹn** và hàng đợi yêu cầu `STAFF` hoặc `ADMIN` đang hoạt động của đúng bệnh viện. `SUPERADMIN` không thay thế quyền nhân sự cho hai nhóm này. API cấu hình bệnh viện và lịch làm việc bác sĩ hiện yêu cầu JWT nhưng chưa kiểm tra vai trò riêng.
+- Thành công có dữ liệu dùng `ApiResponse`, ví dụ `{"status_code":1000,"message":null,"result":{...}}`. Hai nhóm cấu hình bệnh viện và lịch làm việc bác sĩ dùng mã HTTP `200` hoặc `201` làm `status_code`. Các ô **Response** mô tả HTTP status và nội dung `result`. `204` không có body. Lỗi nghiệp vụ dùng mã số trong `status_code` và thông báo trong `message`; ví dụ lỗi trùng lịch trả HTTP `409` với `status_code: 1029` (`DUPLICATE_BOOKING`). Thiếu JWT hợp lệ thường trả `401`, không đủ quyền trả `403`.
 
 ## ID người thực hiện được lưu ở đâu?
 
@@ -29,9 +31,73 @@ Các API này không nhận `staffId` hoặc `accountId` từ request body. Back
 | `GET /api/auth/me` | Xem tài khoản đang đăng nhập và các vai trò đang hoạt động tại từng bệnh viện. Super Admin có danh sách vai trò bệnh viện rỗng. | Chỉ gửi JWT, không có body. | `200`: `{"accountId":"<uuid>","username":"nguyenan","accountType":"USER","hospitalRole":[{"hospitalId":"<uuid>","hospitalName":"Bệnh viện A","role":"STAFF"}]}`. Nếu không có vai trò bệnh viện, `hospitalRole: []`. |
 | `POST /api/auth/me/send-otp` | Gửi OTP đến email hiện tại của tài khoản `USER`. OTP có hiệu lực 5 phút; chờ 60 giây trước khi gửi lại. | Chỉ gửi JWT, không có body. | `204`: đã gửi.<br>`400`: tài khoản chưa có email hoặc không tồn tại; `429`: gửi lại quá sớm, không có body. |
 | `POST /api/auth/me/verify-otp` | Xác thực email bằng OTP gồm đúng 6 chữ số. OTP hợp lệ được dùng một lần. | `{"otp":"012345"}`. Gửi dưới dạng chuỗi để giữ số `0` ở đầu. | `200`: [UserAccount](#kiểu-dữ-liệu-response) với `isVerified: true` và `verifiedAt`.<br>`400`: OTP sai, hết hạn, sai định dạng hoặc thiếu email. |
-| `POST /api/admin` | Tạo tài khoản quản trị nền tảng. Yêu cầu JWT có quyền `SUPERADMIN`. | `{"fullName":"Quản trị viên","email":"admin@example.com","username":"platform-admin-2","password":"MatKhauAdmin123","confirmPassword":"MatKhauAdmin123"}`. Có thể bỏ `email`. | `201`: `{"id":"<uuid>","username":"platform-admin-2","fullName":"Quản trị viên","email":"admin@example.com","status":"ACTIVE","createdAt":"2026-12-02T08:00:00"}`.<br>`400`: dữ liệu không hợp lệ hoặc tài khoản trùng. |
+| `POST /api/admin/` | Tạo tài khoản quản trị nền tảng. Yêu cầu JWT có quyền `SUPERADMIN`. | `{"fullName":"Quản trị viên","email":"admin@example.com","username":"platform-admin-2","password":"MatKhauAdmin123","confirmPassword":"MatKhauAdmin123"}`. Có thể bỏ `email`. | `201`: `{"id":"<uuid>","username":"platform-admin-2","fullName":"Quản trị viên","email":"admin@example.com","status":"ACTIVE","createdAt":"2026-12-02T08:00:00"}`.<br>`400`: dữ liệu không hợp lệ hoặc tài khoản trùng. |
+
+## Bệnh viện, khoa, dịch vụ và chính sách
+
+| API và method | Mô tả chi tiết | Request (ví dụ) | Response |
+| --- | --- | --- | --- |
+| `POST /api/hospitals` | Tạo bệnh viện. Bắt buộc `code` và `name`; `address`, `phone`, `timezone` là tùy chọn. Múi giờ mặc định là `Asia/Ho_Chi_Minh`. | `{"code":"BV01","name":"Bệnh viện A","timezone":"Asia/Ho_Chi_Minh"}` | `201`: [Hospital](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`409`: xung đột dữ liệu, ví dụ mã bệnh viện trùng. |
+| `GET /api/hospitals/{id}` | Xem chi tiết bệnh viện. | `{id}` là ID bệnh viện; không có body. | `200`: [Hospital](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bệnh viện. |
+| `PATCH /api/hospitals/{id}` | Cập nhật `name`, `address`, `phone`, `timezone` hoặc `status`. Bỏ qua trường không gửi hoặc có giá trị `null`. | `{"name":"Bệnh viện A – cơ sở 1","status":"ACTIVE"}` | `200`: [Hospital](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bệnh viện. |
+| `POST /api/hospitals/{id}/departments` | Tạo khoa cho bệnh viện. Bắt buộc `code` và `name`. | `{"code":"NOI","name":"Khoa Nội"}` | `201`: [Department](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bệnh viện; `409`: xung đột dữ liệu. |
+| `GET /api/hospitals/{id}/departments` | Liệt kê các khoa của bệnh viện. | Không có body. | `200`: danh sách [Department](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ) hoặc `[]`.<br>`404`: không tìm thấy bệnh viện. |
+| `POST /api/hospitals/{id}/services` | Tạo dịch vụ. Bắt buộc `departmentId`, `code` và `name`. Nếu gửi `durationMin` thì phải lớn hơn 0; `price` là số nguyên không âm, tối đa 12 chữ số. | `{"departmentId":"11111111-1111-4111-8111-111111111111","code":"KHAM_NOI","name":"Khám nội tổng quát","durationMin":30,"price":200000,"requiresDoctorSelection":false}` | `201`: [Service](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bệnh viện hoặc khoa; `409`: xung đột dữ liệu. |
+| `PATCH /api/hospitals/{hospitalId}/services/{serviceId}/doctor-selection` | Bật/tắt cấu hình chọn bác sĩ cho dịch vụ. | `{"requiresDoctorSelection":true}` | `200`: [Service](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không có dịch vụ trong bệnh viện. |
+| `PUT /api/hospitals/{hospitalId}/policies` | Tạo hoặc ghi đè chính sách mặc định nếu bỏ `serviceId` hoặc gửi `null`; nếu có `serviceId`, lưu chính sách riêng cho dịch vụ đó. | [Body chính sách](#body-lưu-chính-sách). | `200`: [HospitalPolicy](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bệnh viện hoặc dịch vụ; `409`: xung đột dữ liệu. |
+| `PUT /api/hospitals/{hospitalId}/services/{serviceId}/policy` | Tạo hoặc ghi đè chính sách riêng. Dùng `serviceId` trên URL, không dùng giá trị trong body. | [Body chính sách](#body-lưu-chính-sách), bỏ `serviceId`. | `200`: [HospitalPolicy](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bệnh viện hoặc dịch vụ; `409`: xung đột dữ liệu. |
+| `GET /api/hospitals/{hospitalId}/policies/effective` | Lấy chính sách riêng của dịch vụ nếu có; nếu không, dùng chính sách mặc định của bệnh viện. | Query tùy chọn: `?serviceId=<uuid>`; không có body. | `200`: [HospitalPolicy](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bệnh viện hoặc không có chính sách áp dụng. |
+
+### Body lưu chính sách
+
+`PUT` ghi đè các trường cấu hình, không cập nhật từng phần. Nên gửi đủ các trường dưới đây. Số ngày và số phút không được âm; `overbookingLimitPct` là phần trăm từ 0 đến 100, tối đa 2 chữ số thập phân. Hai API `PUT` hiện không nhận trường `priorityPolicyEnabled`.
+
+```json
+{
+  "bookingAdvanceDays": 30,
+  "allowOverbooking": true,
+  "overbookingLimitPct": 10,
+  "preventDuplicateBooking": true,
+  "checkinEarlyMin": 30,
+  "checkinLateMin": 15,
+  "cancelCutoffMin": 120,
+  "allowSelfCancelAfterCutoff": false,
+  "noShowAfterMin": 30
+}
+```
+
+## Bác sĩ và lịch làm việc
+
+Gửi ngày giờ dưới dạng ISO 8601 có độ lệch múi giờ. Trong query, mã hóa dấu `+` thành `%2B`. Khi tạo hoặc lọc ca, backend xác định ngày theo múi giờ của bệnh viện.
+
+| API và method | Mô tả chi tiết | Request (ví dụ) | Response |
+| --- | --- | --- | --- |
+| `POST /api/doctors` | Tạo hồ sơ bác sĩ cấp hệ thống. Chỉ `fullName` bắt buộc. | `{"fullName":"BS. Nguyễn An","licenseNo":"CCHN-123","email":"bs.an@example.com"}` | `201`: [Doctor](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`409`: xung đột dữ liệu. |
+| `POST /api/hospitals/{hospitalId}/doctors/{doctorId}` | Gắn bác sĩ đã có vào bệnh viện. | Không có body. | `201`: [DoctorHospital](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`404`: không tìm thấy bác sĩ hoặc bệnh viện. |
+| `PUT /api/hospitals/{hospitalId}/doctors/{doctorId}/services` | Bổ sung phân công dịch vụ cho bác sĩ đã được gắn với bệnh viện. Không xóa phân công cũ. Danh sách không được rỗng; dịch vụ phải thuộc bệnh viện. | `{"serviceIds":["11111111-1111-4111-8111-111111111111"]}` | `200`: toàn bộ danh sách [DoctorService](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ) của bác sĩ tại bệnh viện.<br>`404`: thiếu bác sĩ, bệnh viện, liên kết hoặc dịch vụ phù hợp. |
+| `POST /api/hospitals/{hospitalId}/doctors/{doctorId}/schedules` | Tạo ca cho bác sĩ đã được gắn với bệnh viện. `departmentId` tùy chọn và phải thuộc bệnh viện nếu gửi. `shift`: `MORNING`, `AFTERNOON` hoặc `EVENING`. Giờ bắt đầu phải trước giờ kết thúc và cả hai phải cùng ngày làm việc theo múi giờ bệnh viện. | `{"scheduleDate":"2026-12-10T00:00:00+07:00","shift":"MORNING","startTime":"2026-12-10T08:00:00+07:00","endTime":"2026-12-10T11:30:00+07:00"}` | `201`: [DoctorSchedule](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ).<br>`400`: giờ không hợp lệ; `404`: thiếu dữ liệu liên quan; `409`: trùng ca hoặc chồng giờ. |
+| `GET /api/hospitals/{hospitalId}/schedules` | Liệt kê ca làm việc của bệnh viện theo ngày. Query `date` bắt buộc. | `?date=2026-12-10T00:00:00%2B07:00` | `200`: danh sách [DoctorSchedule](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ) hoặc `[]`.<br>`404`: không tìm thấy bệnh viện. |
+| `PATCH /api/hospitals/{hospitalId}/schedules/{scheduleId}/leave` | Chuyển ca sang `LEAVE`. Bắt buộc `reason` không rỗng; hiện lý do không được lưu hoặc trả về. | `{"reason":"Bác sĩ nghỉ phép"}` | `200`: [DoctorSchedule](#kiểu-dữ-liệu-cấu-hình-và-lịch-bác-sĩ) với `status: "LEAVE"`.<br>`404`: không tìm thấy ca; `409`: ca đã nghỉ. |
+| `GET /api/hospitals/{hospitalId}/doctors/{doctorId}/availability` | Kiểm tra liên kết bác sĩ–bệnh viện đang `ACTIVE`, có phân công dịch vụ và có ít nhất một ca `ACTIVE` tại bệnh viện. Query `time` tùy chọn hiện **không được dùng** để kiểm tra theo giờ cụ thể. | `?serviceId=<uuid>`; `serviceId` bắt buộc. | `200`: `true` hoặc `false` trong `result`. |
+
+### Kiểu dữ liệu cấu hình và lịch bác sĩ
+
+Các trường bên dưới nằm trong `result`:
+
+| Kiểu | Trường |
+| --- | --- |
+| Hospital | `id`, `code`, `name`, `address`, `phone`, `timezone`, `status`, `createdAt`, `updatedAt` |
+| Department | `id`, `hospitalId`, `code`, `name`, `status` |
+| Service | `id`, `hospitalId`, `departmentId`, `code`, `name`, `durationMin`, `price`, `requiresDoctorSelection`, `status`, `hospital` (đối tượng `Hospital`) |
+| HospitalPolicy | Các trường trong [body chính sách](#body-lưu-chính-sách), cùng `id`, `hospitalId`, `serviceId` (`null` nếu là mặc định), `priorityPolicyEnabled`, `createdAt` |
+| Doctor | `id`, `fullName`, `licenseNo`, `phone`, `email`, `status`, `createdAt` |
+| DoctorHospital | `doctorId`, `hospitalId`, `status` |
+| DoctorService | `doctorId`, `serviceId`, `hospitalId` |
+| DoctorSchedule | `id`, `doctorId`, `hospitalId`, `departmentId`, `scheduleDate`, `shift`, `startTime`, `endTime`, `status` (`ACTIVE` hoặc `LEAVE`) |
 
 ## Khung tiếp nhận và lịch của bệnh nhân
+
+**Contract chưa triển khai:** `GET /api/hospitals/{hospitalId}/services/{serviceId}/reception-windows?date=YYYY-MM-DD` để tra cứu khung tiếp nhận theo bệnh viện, dịch vụ và ngày khám.
 
 | API và method | Mô tả chi tiết | Request (ví dụ) | Response |
 | --- | --- | --- | --- |

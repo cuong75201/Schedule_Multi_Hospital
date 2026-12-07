@@ -89,7 +89,7 @@ public class AuthService {
                     .filter(a -> a.getStatus() == EntityStatus.ACTIVE)
                     .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATE));
             return new AboutMeResponse(
-                    admin.getId(), admin.getUsername(), AccountType.SUPERADMIN, List.of());
+                    admin.getId(), admin.getUsername(), AccountType.SUPERADMIN, List.of(), null);
         }
         if (!"USER".equals(accountType)) {
             throw new AppException(ErrorCode.UNAUTHENTICATE);
@@ -108,7 +108,7 @@ public class AuthService {
                 .toList();
 
         return new AboutMeResponse(
-                user.getId(), user.getUsername(), AccountType.USER, hospitalRoles);
+                user.getId(), user.getUsername(), AccountType.USER, hospitalRoles, user.isVerified());
     }
 
 }

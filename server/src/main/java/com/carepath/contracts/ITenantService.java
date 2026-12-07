@@ -48,6 +48,18 @@ public interface ITenantService {
          */
         List<Hospital> getListHospital(Pageable pageable);
 
+        HospitalDirectoryPage searchHospitals(String query, HospitalStatus status, Pageable pageable);
+
+        record HospitalDirectoryPage(List<Hospital> items, long totalElements, int totalPages, int page) {}
+
+        record ServiceDirectoryPage(List<Service> items, long totalElements, int totalPages, int page) {}
+
+        ServiceDirectoryPage getServicesByHospital(UUID hospitalId, Pageable pageable);
+
+        ServiceDirectoryPage getServicesByDepartment(String departmentCode, UUID hospitalId, Pageable pageable);
+
+        ServiceDirectoryPage searchServices(String query, UUID hospitalId, String departmentCode, Pageable pageable);
+
         /**
          * Cập nhật thông tin hành chính hoặc trạng thái hoạt động của bệnh viện (tách
          * từng biến từ patch)

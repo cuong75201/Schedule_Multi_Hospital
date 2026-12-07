@@ -1,12 +1,16 @@
 package com.carepath.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carepath.contracts.IReceptionCapacityService;
 import com.carepath.contracts.IReceptionCapacityService.EffectiveCapacity;
 import com.carepath.entities.CapacityCounterEntity;
 import com.carepath.entities.HospitalPolicyEntity;
@@ -22,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class ReceptionCapacityService {
+public class ReceptionCapacityService implements IReceptionCapacityService {
     private final ReceptionWindowRepository windowRepository;
     private final CapacityCounterRepository capacityRepository;
     private final HospitalPolicyRepository policyRepository;
@@ -49,5 +53,95 @@ public class ReceptionCapacityService {
 
         return new EffectiveCapacity(windowId.toString(), window.getCapacity(), overbookingLimit,
                 counter.getBookedCount(), available);
+    }
+
+    @Override
+    public ReceptionWindowDraft generateReceptionWindows(String scheduleId, String serviceId) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'generateReceptionWindows'");
+    }
+
+    @Override
+    public ReceptionWindow openReceptionWindow(String scheduleId, String serviceId, int capacity) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'openReceptionWindow'");
+    }
+
+    @Override
+    public ReceptionWindow updateWindowCapacity(String windowId, int capacity, int overbookingLimit) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'updateWindowCapacity'");
+    }
+
+    @Override
+    public ReceptionWindow closeWindow(String windowId, String reason) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'closeWindow'");
+    }
+
+    @Override
+    public ReceptionWindow reopenWindow(String windowId) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'reopenWindow'");
+    }
+
+    @Override
+    public ReceptionWindow setWindowStatus(String windowId, WindowStatus status) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'setWindowStatus'");
+    }
+
+    @Override
+    public ReceptionWindow getWindow(String windowId) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'getWindow'");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReceptionWindow> listOpenWindows(String hospitalId, String serviceId, LocalDate windowDate) {
+        return windowRepository.findAllByHospital_IdAndService_IdAndWindowDate(
+                        parseId(hospitalId), parseId(serviceId), windowDate)
+                .stream()
+                .filter(window -> window.getStatus() == WindowStatus.OPEN)
+                .sorted(Comparator.comparing(ReceptionWindowEntity::getStartTime))
+                .map(this::toReceptionWindow)
+                .toList();
+    }
+
+    private UUID parseId(String id) {
+        if (id == null) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException exception) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+    }
+
+    private ReceptionWindow toReceptionWindow(ReceptionWindowEntity window) {
+        ZoneId zone = ZoneId.of(window.getHospital().getTimezone());
+        return new ReceptionWindow(
+                window.getId().toString(),
+                window.getHospital().getId().toString(),
+                window.getDepartment() == null ? null : window.getDepartment().getId().toString(),
+                window.getService().getId().toString(),
+                window.getDoctor() == null ? null : window.getDoctor().getId().toString(),
+                window.getSchedule() == null ? null : window.getSchedule().getId().toString(),
+                window.getWindowDate().atStartOfDay(zone),
+                window.getStartTime().atZone(zone),
+                window.getEndTime().atZone(zone),
+                window.getCapacity(),
+                window.getOverbookingLimit(),
+                window.getStatus(),
+                window.getCreatedAt().atZone(zone),
+                window.getUpdatedAt().atZone(zone));
+    }
+
+    @Override
+    public EffectiveCapacity getEffectiveCapacity(String windowId) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'getEffectiveCapacity'");
     }
 }

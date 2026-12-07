@@ -28,4 +28,9 @@ public interface HospitalStaffRepository extends JpaRepository<HospitalStaffEnti
     Optional<HospitalStaffEntity> findFirstByHospital_IdAndUserAccount_IdAndRoleInAndStatusAndUserAccount_StatusOrderByIdAsc(
             UUID hospitalId, UUID accountId, Collection<StaffRole> roles, EntityStatus staffStatus,
             EntityStatus accountStatus);
+
+    boolean existsByHospital_IdAndUserAccount_IdAndStatus(
+            UUID hospitalId, UUID accountId, EntityStatus status);
+
+    List<HospitalStaffEntity> findAllByHospital_IdAndRole(UUID hospitalId, StaffRole role);
 }
