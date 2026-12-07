@@ -1,87 +1,184 @@
-import { useState } from "react";
-import { NavLink } from "react-router";
+import { BriefcaseMedical, LogOut, ShieldCheck, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
+import { useAuth } from "@/context/Auth.context";
 
-const Header = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+const navigationItems = [
+  { id: "booking-hero", label: "Đặt lịch khám" },
+  { id: "hospitals-section", label: "Bệnh viện" },
+  { id: "services-section", label: "Dịch vụ & Khoa" },
+  { id: "hospital-partnership", label: "Hợp tác bệnh viện" },
+] as const;
+
+export default function Header() {
+  const headerRef = useRef<HTMLElement>(null);
+  const [activeSection, setActiveSection] = useState<string>("booking-hero");
+  const { pathname } = useLocation();
+  const { user, loading: authLoading, logout } = useAuth();
+  const isHomePage = pathname === "/";
+  const isHospitalPage = pathname === "/hospital";
+  const isServicesPage = pathname === "/service" || pathname === "/services";
+
+  useEffect(() => {
+    if (!isHomePage) return;
+    const sections = navigationItems
+      .map(({ id }) => document.getElementById(id))
+      .filter((section) => section !== null);
+    const first = sections[0];
+    const last = sections.at(-1);
+    if (!first || !last) return;
+
+    let frame: number | null = null;
+    const updateActiveSection = () => {
+      frame = null;
+      const activationTop = (headerRef.current?.getBoundingClientRect().bottom ?? 0) + 8;
+      const scrollHeight = document.documentElement.scrollHeight;
+      const atPageEnd = scrollHeight > window.innerHeight
+        && scrollHeight - window.scrollY - window.innerHeight <= 2;
+
+      if (atPageEnd) {
+        // Ở đáy trang, đích của liên kết có thể hiện mà không lên sát header.
+        const target = sections.find(({ id }) => window.location.hash === `#${id}`);
+        const targetTop = target?.getBoundingClientRect().top;
+        if (target && targetTop !== undefined && targetTop >= activationTop && targetTop < window.innerHeight) {
+          setActiveSection(target.id);
+          return;
+        }
+
+        if (last.getBoundingClientRect().top < window.innerHeight) {
+          setActiveSection(last.id);
+          return;
+        }
+      }
+
+      let active = first;
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top > activationTop) break;
+        active = section;
+      }
+      setActiveSection(active.id);
+    };
+
+    const scheduleUpdate = () => {
+      if (frame === null) frame = window.requestAnimationFrame(updateActiveSection);
+    };
+
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    window.addEventListener("hashchange", scheduleUpdate);
+    scheduleUpdate();
+
+    return () => {
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("hashchange", scheduleUpdate);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [isHomePage]);
 
   return (
-    <header className="relative z-5 bg-white">
-      <div className="mx-auto w-[calc(100%-80px)] max-w-330 max-[760px]:w-[min(calc(100%-36px),560px)] max-[420px]:w-[calc(100%-32px)] flex h-22 items-center gap-9 max-[1050px]:gap-5 max-[760px]:h-17.5">
-        <NavLink
-          className="inline-flex shrink-0 items-center gap-2.75 text-[21px] font-extrabold tracking-[-.04em] whitespace-nowrap text-blue-deep no-underline max-[760px]:text-[19px]"
-          to="/#dau-trang"
-          aria-label="CarePath, về đầu trang"
+    <header ref={headerRef} className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+      <div className="max-w-310 mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-md">
+        <Link
+          to="/"
+          className="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
         >
-          <span
-            className="grid size-8.75 place-items-center rounded-[11px_11px_11px_3px] bg-blue text-white [&_svg]:size-5.25"
-            aria-hidden="true"
-          >
-            <svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 3v18M3 12h18"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="square"
-              />
-            </svg>
+          <span className="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center">
+            <BriefcaseMedical size={20} aria-hidden="true" />
           </span>
-          CarePath
-        </NavLink>
+          <span className="flex flex-col">
+            <span
+              className="font-headline text-title-lg text-on-surface leading-none"
+              data-design-text-token="title-lg"
+            >
+              CarePath
+            </span>
+            <span
+              className="font-body text-body-sm text-on-surface-variant"
+              data-design-text-token="body-sm"
+            >
+              Nền tảng kết nối đặt lịch đa bệnh viện
+            </span>
+          </span>
+        </Link>
+
         <nav
-          className="ml-auto flex items-center gap-8.25 text-[13px] font-semibold max-[1050px]:gap-4.5 max-[760px]:absolute max-[760px]:top-17.5 max-[760px]:right-0 max-[760px]:left-0 max-[760px]:m-0 max-[760px]:hidden max-[760px]:flex-col max-[760px]:items-stretch max-[760px]:gap-0 max-[760px]:bg-white max-[760px]:p-4.5 max-[760px]:shadow-[0_18px_25px_rgba(0,0,0,.12)] max-[760px]:data-[open=true]:flex [&_a]:whitespace-nowrap [&_a]:no-underline [&_a]:transition-colors [&_a]:duration-200 [&_a:hover]:text-blue max-[760px]:[&_a]:px-1.25 max-[760px]:[&_a]:py-3"
-          id="primary-nav"
           aria-label="Điều hướng chính"
-          data-open={isMenuOpen}
+          className="hidden md:flex items-center gap-gutter-lg"
         >
-          <NavLink to="/#ve-nen-tang" onClick={() => setIsMenuOpen(false)}>Về CarePath</NavLink>
-          <NavLink to="/#cach-dat-lich" onClick={() => setIsMenuOpen(false)}>Lựa chọn tìm kiếm</NavLink>
-          <NavLink to="/#khung-gio" onClick={() => setIsMenuOpen(false)}>Lịch tiếp nhận</NavLink>
-          <NavLink to="/#danh-cho-benh-vien" onClick={() => {
-            setIsMenuOpen(false);
-            document.getElementById("danh-cho-benh-vien")?.scrollIntoView();
-          }}>Dành cho bệnh viện</NavLink>
+          {navigationItems.map(({ id, label }) => {
+            const isActive = isHomePage
+              ? activeSection === id
+              : (isHospitalPage && id === "hospitals-section") ||
+                (isServicesPage && id === "services-section");
+            const activeHref = isHomePage
+              ? `#${id}`
+              : isHospitalPage
+                ? "#hospital-master-detail"
+                : "#service-master-detail";
+            const linkProps = {
+              className: `font-label text-label-lg transition-colors duration-state-change ${isActive ? "text-primary" : "text-on-surface-variant hover:text-on-surface"}`,
+              "data-design-text-token": "label-lg",
+              "aria-current": isActive ? "location" as const : undefined,
+            };
+            return isHomePage || isActive ? (
+              <a key={id} href={activeHref} {...linkProps}>{label}</a>
+            ) : (
+              <Link key={id} to={`/#${id}`} {...linkProps}>{label}</Link>
+            );
+          })}
         </nav>
-        <NavLink
-          className="inline-flex items-center gap-3 border border-blue px-4.25 py-2.75 text-[13px] font-bold whitespace-nowrap text-blue no-underline transition-colors duration-200 hover:bg-blue hover:text-white max-[760px]:hidden [&_svg]:size-3.75"
-          to="/#tim-kiem"
-        >
-          Đăng nhập{" "}
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path
-              d="M3 10h13m-5-5 5 5-5 5"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </NavLink>
-        <button
-          className="ml-auto hidden border-0 bg-transparent p-2 text-blue-deep max-[760px]:block"
-          id="menu-button"
-          type="button"
-          aria-expanded={isMenuOpen}
-          aria-controls="primary-nav"
-          aria-label={isMenuOpen ? "Đóng menu" : "Mở menu"}
-          onClick={() => setIsMenuOpen((open) => !open)}
-        >
-          <svg
-            width="25"
-            height="25"
-            viewBox="0 0 25 25"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M3 7h19M3 13h19M3 19h19"
-              stroke="currentColor"
-              strokeWidth="2"
-            />
-          </svg>
-        </button>
+
+        <div className="flex items-center gap-gutter-sm">
+          {user ? (
+            <>
+              {user.isVerified === true && (
+                <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-success-container px-3 py-1 font-label text-label-md text-on-success-container">
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  <span>Đã xác thực OTP</span>
+                </span>
+              )}
+              <Link
+                to="/portal"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-label text-label-lg text-on-surface no-underline hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change"
+              >
+                <User size={16} className="shrink-0 text-primary" aria-hidden="true" />
+                <span>{user.username}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-label text-label-lg text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change"
+              >
+                <LogOut size={16} className="shrink-0" aria-hidden="true" />
+                <span>Đăng xuất</span>
+              </button>
+            </>
+          ) : authLoading ? null : (
+            <>
+              <Link
+                to="/register"
+                data-component-id="button-secondary"
+                data-component-type="button"
+                data-component-variant="secondary"
+                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-lg no-underline hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change"
+              >
+                <span data-design-text-token="label-lg">Đăng ký</span>
+              </Link>
+
+              <Link
+                to="/login"
+                data-component-id="button-primary"
+                data-component-type="button"
+                data-component-variant="primary"
+                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg no-underline hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change"
+              >
+                <span data-design-text-token="label-lg">Đăng nhập</span>
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );
-};
-
-export default Header;
+}

@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.carepath.contracts.ITenantService;
 import com.carepath.contracts.ITenantService.Hospital;
+import com.carepath.contracts.ITenantService.HospitalDirectoryPage;
 import com.carepath.contracts.ITenantService.Service;
 import com.carepath.entities.enums.EntityStatus;
 import com.carepath.entities.enums.HospitalStatus;
@@ -33,6 +34,30 @@ class TenantServiceListEndpointTest {
             new TenantController(tenantService), new ServiceCatalogController(tenantService))
             .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
             .setControllerAdvice(new GlobalExceptionHandler()).build();
+
+    @Test
+    void returnsOneDirectoryPageAndMatchingTotal() throws Exception {
+        var hospital = hospital(hospitalId, "Bệnh viện A");
+        when(tenantService.searchHospitals("benh vien", HospitalStatus.ACTIVE, PageRequest.of(1, 20, Sort.by("id"))))
+                .thenReturn(new HospitalDirectoryPage(List.of(hospital), 21, 2, 1));
+
+        mvc.perform(get("/api/hospitals").param("view", "directory").param("page", "1")
+                        .param("q", "benh vien").param("status", "ACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.items[0].name").value("Bệnh viện A"))
+                .andExpect(jsonPath("$.result.totalElements").value(21))
+                .andExpect(jsonPath("$.result.totalPages").value(2));
+    }
+
+    @Test
+    void preservesPlainHospitalListForHomePreview() throws Exception {
+        when(tenantService.getListHospital(PageRequest.of(0, 3, Sort.by("id"))))
+                .thenReturn(List.of(hospital(hospitalId, "Bệnh viện A")));
+
+        mvc.perform(get("/api/hospitals").param("size", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result[0].name").value("Bệnh viện A"));
+    }
 
     @Test
     void returnsServicesForRequestedPageAndSort() throws Exception {
