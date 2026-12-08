@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -169,6 +171,19 @@ public class TenantController {
                 .build();
 
         return ResponseEntity.ok(body);
+    }
+
+    @GetMapping(params = "view=directory")
+    public ApiResponse<HospitalDirectoryPage> getHospitalDirectory(
+            @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+            @RequestParam(required = false) @Size(max = 120) String q,
+            @RequestParam(required = false) HospitalStatus status) {
+        var result = tenantService.searchHospitals(q, status, PageRequest.of(page, 20, Sort.by("id")));
+        return ApiResponse.<HospitalDirectoryPage>builder()
+                .status_code(HttpStatus.OK.value())
+                .message("Lấy danh sách bệnh viện thành công")
+                .result(result)
+                .build();
     }
     
     @PreAuthorize("authentication.tokenAttributes['accountType'] == 'SUPERADMIN'")

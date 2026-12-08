@@ -90,5 +90,5 @@ public interface IPlatformAdminService {
             String generatedById,
             ZonedDateTime createdAt,
             ZonedDateTime updatedAt
-            ) {}
+    ) {}
 }

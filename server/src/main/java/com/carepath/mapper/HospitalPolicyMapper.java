@@ -14,8 +14,8 @@ import com.carepath.entities.HospitalPolicyEntity;
 @Mapper(componentModel = "spring")
 public interface HospitalPolicyMapper {
     @Mapping(target = "id", source = "id", qualifiedByName = "uuidToString")
-    @Mapping(target = "hospitalId", source = "hospital.id", qualifiedByName = "uuidToString")
-    @Mapping(target = "serviceId", source = ".", qualifiedByName = "serviceId")
+    @Mapping(target = "hospitalId", source = "hospital.id")
+    @Mapping(target = "serviceId", source = "service.id")
     @Mapping(target = "createdAt", source = ".", qualifiedByName = "createdAt")
     HospitalPolicy toHospitalPolicy(HospitalPolicyEntity entity);
 

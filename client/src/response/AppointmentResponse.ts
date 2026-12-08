@@ -1,0 +1,38 @@
+export type AppointmentStatus =
+  | 'BOOKED'
+  | 'CHECKED_IN'
+  | 'WAITING'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'NO_SHOW'
+  | 'RESCHEDULED';
+
+export type Appointment = {
+  id: string;
+  bookingCode: string;
+  hospitalId: string;
+  patientId: string;
+  serviceId: string;
+  windowId: string;
+  doctorId: string | null;
+  windowDate: string;
+  status: AppointmentStatus;
+  supersededById: string | null;
+  parentAppointmentId: string | null;
+  cancelledBy: string | null;
+  cancelReason: string | null;
+  bookedAt: string;
+  checkedInAt: string | null;
+};
+
+export type CheckIn = {
+  id: string;
+  appointmentId: string;
+  hospitalId: string;
+  checkedInById: string | null;
+  method: 'SELF' | 'STAFF' | 'KIOSK';
+  checkedInAt: string;
+  isLate: boolean;
+  note: string | null;
+};

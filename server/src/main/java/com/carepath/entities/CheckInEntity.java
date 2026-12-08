@@ -56,7 +56,7 @@ public class CheckInEntity {
     @Column(nullable = false)
     private CheckInMethod method;
 
-    @CreationTimestamp
+    @CreationTimestamp 
     @Column(nullable = false, updatable = false)
     private LocalDateTime checkedInAt;
 

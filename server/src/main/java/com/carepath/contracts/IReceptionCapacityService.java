@@ -1,7 +1,10 @@
 package com.carepath.contracts;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import com.carepath.entities.enums.WindowStatus;
 
@@ -109,9 +112,10 @@ public interface IReceptionCapacityService {
         List<ReceptionWindow> listOpenWindows(
                 String hospitalId,
                 String serviceId,
-                ZonedDateTime windowDate
+                LocalDate windowDate
         );
 
+        
         /**
          * Hàm tiện ích: Tính toán năng lực tiếp nhận thực tế và số suất còn trống của một khung giờ từ CapacityCounter.
          * @param windowId
@@ -157,5 +161,14 @@ public interface IReceptionCapacityService {
                 int overbookingLimit,
                 int bookedCount,
                 int available // = (capacity + overbookingLimit) - bookedCount
+        ) {}
+
+        record ReceptionWindowAvailability(
+                UUID windowId,
+                OffsetDateTime startTime,
+                OffsetDateTime endTime,
+                WindowStatus status,
+                int available,
+                UUID doctorId // null nếu khung không gắn với bác sĩ
         ) {}
 }

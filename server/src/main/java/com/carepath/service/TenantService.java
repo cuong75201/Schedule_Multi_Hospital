@@ -1,9 +1,11 @@
 package com.carepath.service;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import com.carepath.contracts.ITenantService;
@@ -33,6 +35,8 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class TenantService implements ITenantService {
+    private static final String VIETNAMESE_LETTERS = "àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ";
+    private static final String PLAIN_LETTERS = normalizeSearch(VIETNAMESE_LETTERS);
 	private final HospitalRepository hospitalRepository;
     private final DepartmentRepository departmentRepository;
     private final ServiceRepository serviceRepository;
@@ -291,5 +295,71 @@ public class TenantService implements ITenantService {
 				.map(hospitalMapper::toHospital)
 				.getContent();
 	}
+
+    @Override
+    public HospitalDirectoryPage searchHospitals(String query, HospitalStatus status, Pageable pageable) {
+        String keyword = normalizeSearch(query == null ? "" : query.strip());
+        var page = hospitalRepository.findAll((hospital, unused, builder) -> {
+            var predicate = status == null ? builder.conjunction() : builder.equal(hospital.get("status"), status);
+            if (keyword.isEmpty()) return predicate;
+
+            var searchableText = builder.concat(hospital.<String>get("name"),
+                    builder.concat(" ", builder.concat(hospital.<String>get("code"),
+                            builder.concat(" ", builder.coalesce(hospital.<String>get("address"), "")))));
+            var folded = builder.function("translate", String.class, builder.lower(searchableText),
+                    builder.literal(VIETNAMESE_LETTERS), builder.literal(PLAIN_LETTERS));
+            return builder.and(predicate, builder.gt(builder.locate(folded, keyword), 0));
+        }, pageable).map(hospitalMapper::toHospital);
+        return new HospitalDirectoryPage(page.getContent(), page.getTotalElements(), page.getTotalPages(), page.getNumber());
+    }
+
+    @Override
+    public ServiceDirectoryPage getServicesByHospital(UUID hospitalId, Pageable pageable) {
+        var page = serviceRepository.findAllByHospital_Id(hospitalId, pageable)
+                .map(serviceMapper::toService);
+        return new ServiceDirectoryPage(page.getContent(), page.getTotalElements(), page.getTotalPages(), page.getNumber());
+    }
+
+    @Override
+    public ServiceDirectoryPage getServicesByDepartment(String departmentCode, UUID hospitalId, Pageable pageable) {
+        String code = departmentCode == null ? "" : departmentCode.strip();
+        var page = (hospitalId == null
+                ? serviceRepository.findAllByDepartment_Code(code, pageable)
+                : serviceRepository.findAllByHospital_IdAndDepartment_Code(hospitalId, code, pageable))
+                .map(serviceMapper::toService);
+        return new ServiceDirectoryPage(page.getContent(), page.getTotalElements(), page.getTotalPages(), page.getNumber());
+    }
+
+    @Override
+    public ServiceDirectoryPage searchServices(String query, UUID hospitalId, String departmentCode, Pageable pageable) {
+        String keyword = normalizeSearch(query == null ? "" : query.strip());
+        String deptCode = departmentCode == null ? "" : departmentCode.strip();
+        var page = serviceRepository.findAll((service, unused, builder) -> {
+            var predicate = builder.conjunction();
+            if (hospitalId != null) {
+                predicate = builder.and(predicate, builder.equal(service.get("hospital").get("id"), hospitalId));
+            }
+            if (!deptCode.isEmpty()) {
+                var department = service.join("department");
+                predicate = builder.and(predicate, builder.equal(department.get("code"), deptCode));
+            }
+            if (keyword.isEmpty()) return predicate;
+
+            var hospital = service.join("hospital");
+            var searchableText = builder.concat(service.<String>get("name"),
+                    builder.concat(" ", builder.concat(service.<String>get("code"),
+                            builder.concat(" ", builder.concat(hospital.<String>get("name"),
+                                    builder.concat(" ", hospital.<String>get("code")))))));
+            var folded = builder.function("translate", String.class, builder.lower(searchableText),
+                    builder.literal(VIETNAMESE_LETTERS), builder.literal(PLAIN_LETTERS));
+            return builder.and(predicate, builder.gt(builder.locate(folded, keyword), 0));
+        }, pageable).map(serviceMapper::toService);
+        return new ServiceDirectoryPage(page.getContent(), page.getTotalElements(), page.getTotalPages(), page.getNumber());
+    }
+
+    private static String normalizeSearch(String value) {
+        return Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").replace('đ', 'd');
+    }
 
 }
