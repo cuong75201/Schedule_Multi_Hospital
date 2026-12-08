@@ -51,23 +51,44 @@ public class HospitalAccess {
         }
 
         var jwt = token.getToken();
-        String subject = jwt.getSubject();
+        String username = jwt.getClaimAsString("username");
 
         if (!"USER".equals(jwt.getClaimAsString("accountType"))
-                || subject == null || roleNames.length == 0) {
+                || username == null || username.isBlank() || roleNames.length == 0) {
             return false;
         }
 
-        UUID accountId;
-        try {
-            accountId = UUID.fromString(subject);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
+
         var roles = Arrays.stream(roleNames).map(StaffRole::valueOf).toList();
 
         return staffRepository
                 .existsByHospital_IdAndUserAccount_IdAndRoleInAndStatusAndUserAccount_Status(
-                        hospitalId, accountId, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
+                        hospitalId, username, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
+    }
+
+    public boolean hasAnyRole(Authentication authentication, String... roleNames) {
+        if (!(authentication instanceof JwtAuthenticationToken token)
+                || !token.isAuthenticated()
+                || roleNames.length == 0) {
+            return false;
+        }
+
+        var jwt = token.getToken();
+        String accountType = jwt.getClaimAsString("accountType");
+
+        if ("SUPERADMIN".equals(accountType)) {
+            return true;
+        }
+
+        String username = jwt.getClaimAsString("username");
+        if (!"USER".equals(accountType) || username == null || username.isBlank()) {
+            return false;
+        }
+
+        var roles = Arrays.stream(roleNames).map(StaffRole::valueOf).toList();
+
+        return staffRepository
+                .existsStaffAssignmentForUserWithAnyRole(
+                        username, roles, EntityStatus.ACTIVE, EntityStatus.ACTIVE);
     }
 }

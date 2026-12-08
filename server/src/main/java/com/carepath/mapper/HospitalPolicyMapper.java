@@ -24,6 +24,11 @@ public interface HospitalPolicyMapper {
         return id == null ? null : id.toString();
     }
 
+    @Named("serviceId")
+    default UUID serviceId(HospitalPolicyEntity entity) {
+        return entity.getService() == null ? null : entity.getService().getId();
+    }
+
     @Named("createdAt")
     default ZonedDateTime createdAt(HospitalPolicyEntity entity) {
         return entity.getCreatedAt().atZone(ZoneId.of(entity.getHospital().getTimezone()));

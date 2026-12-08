@@ -11,6 +11,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -185,6 +186,7 @@ public class TenantController {
                 .build();
     }
     
+    @PreAuthorize("authentication.tokenAttributes['accountType'] == 'SUPERADMIN'")
     @PostMapping
     public ResponseEntity<ApiResponse<Hospital>> createHospital(@Valid @RequestBody HospitalRequest request) {
         Hospital hospital = tenantService.createHospital(
@@ -203,6 +205,7 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @GetMapping ("/{id}")
     public ResponseEntity<ApiResponse<Hospital>> getHospitalScope(@PathVariable("id") UUID hospitalId) {
         Hospital hospital = tenantService.getHospitalScope(hospitalId);
@@ -216,6 +219,7 @@ public class TenantController {
         return  ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PatchMapping ("/{id}")
     public ResponseEntity<ApiResponse<Hospital>> updateHospital(@PathVariable("id") UUID hospitalId, @Valid @RequestBody HospitalUpdateRequest request) {
         Hospital hospital = tenantService.updateHospital(
@@ -236,6 +240,7 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PostMapping ("/{id}/departments")
     public ResponseEntity<ApiResponse<Department>> createDepartment(@PathVariable("id") UUID hospitalId, @Valid @RequestBody DepartmentRequest rq) {
         Department department = tenantService.createDepartment(hospitalId, rq.code(), rq.name);
@@ -249,6 +254,7 @@ public class TenantController {
         return  ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping ("/{id}/departments")
     public ResponseEntity<ApiResponse<List<Department>>> getAllDeparments(@PathVariable("id") UUID hospitalId) {
         List<Department> departments = tenantService.getAllDepartments(hospitalId);
@@ -275,6 +281,7 @@ public class TenantController {
         return ResponseEntity.ok(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PostMapping ("{id}/services")
     public ResponseEntity<ApiResponse<Service>> createService(@PathVariable("id") UUID hospitalId, @Valid @RequestBody ServiceRequest rq ) {
         Service service = tenantService.createService(
@@ -296,6 +303,7 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PatchMapping ("/{hospitalId}/services/{serviceId}/doctor-selection")
     public ResponseEntity<ApiResponse<Service>> setServiceDoctorSelection(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -316,6 +324,7 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PutMapping ("/{hospitalId}/policies")
     public ResponseEntity<ApiResponse<HospitalPolicy>> upsertHospitalPolicy(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -343,6 +352,7 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PutMapping ("/{hospitalId}/services/{serviceId}/policy")
     public ResponseEntity<ApiResponse<HospitalPolicy>> upsertServicePolicy(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -371,6 +381,7 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping ("/{hospitalId}/policies/effective")
     public ResponseEntity<ApiResponse<HospitalPolicy>> resolvePolicy(
             @PathVariable("hospitalId") UUID hospitalId,

@@ -28,6 +28,7 @@ import com.carepath.repository.ServiceRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
@@ -206,6 +207,7 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
+	@Transactional
 	public HospitalPolicy upsertHospitalPolicy(UUID hospitalId, UUID serviceId, int bookingAdvanceDays,
 			boolean allowOverbooking, BigDecimal overbookingLimitPct, boolean preventDuplicateBooking,
 			int checkinEarlyMin, int checkinLateMin, int cancelCutoffMin, boolean allowSelfCancelAfterCutoff,
@@ -240,7 +242,7 @@ public class TenantService implements ITenantService {
 
 		HospitalPolicyEntity saved;
 		try {
-			saved = hospitalPolicyRepository.save(policy);
+			saved = hospitalPolicyRepository.saveAndFlush(policy);
 		} catch (DataIntegrityViolationException e) {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
