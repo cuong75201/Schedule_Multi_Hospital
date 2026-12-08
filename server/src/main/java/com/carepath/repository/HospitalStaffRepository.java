@@ -18,7 +18,7 @@ public interface HospitalStaffRepository extends JpaRepository<HospitalStaffEnti
 
     boolean existsByHospital_IdAndUserAccount_IdAndRoleInAndStatusAndUserAccount_Status(
             UUID hospitalId,
-            UUID accountId,
+            String username,
             Collection<StaffRole> roles,
             EntityStatus staffStatus,
             EntityStatus accountStatus);
