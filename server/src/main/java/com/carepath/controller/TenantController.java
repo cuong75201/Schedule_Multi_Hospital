@@ -205,7 +205,6 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @GetMapping ("/{id}")
     public ResponseEntity<ApiResponse<Hospital>> getHospitalScope(@PathVariable("id") UUID hospitalId) {
         Hospital hospital = tenantService.getHospitalScope(hospitalId);
@@ -254,7 +253,6 @@ public class TenantController {
         return  ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping ("/{id}/departments")
     public ResponseEntity<ApiResponse<List<Department>>> getAllDeparments(@PathVariable("id") UUID hospitalId) {
         List<Department> departments = tenantService.getAllDepartments(hospitalId);
