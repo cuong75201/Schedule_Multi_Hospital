@@ -17,6 +17,8 @@ import jakarta.persistence.LockModeType;
 public interface UserAccountRepository extends JpaRepository<UserAccountEntity, UUID>{
     Optional<UserAccountEntity> findByUsername(String username);
 
+    Optional<UserAccountEntity> findByPatient_EmailIgnoreCase(String email);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from UserAccountEntity a where a.id = :id")
     Optional<UserAccountEntity> findByIdForUpdate(@Param("id") UUID id);

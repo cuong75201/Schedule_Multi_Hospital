@@ -36,3 +36,23 @@ export type CheckIn = {
   isLate: boolean;
   note: string | null;
 };
+
+export type QueueStatus = 'WAITING' | 'CALLED' | 'SKIPPED' | 'DONE';
+
+export type HospitalDispatchItem = {
+  appointmentId: string;
+  bookingCode: string;
+  status: AppointmentStatus;
+  priorityFlag: boolean;
+  patientName: string;
+  patientPhone: string;
+  serviceName: string;
+  departmentName: string;
+  doctorName: string | null;
+  windowDate: string;
+  startTime: string;
+  endTime: string;
+  queueEntryId: string | null;
+  queuePosition: number | null;
+  queueStatus: QueueStatus | null;
+};

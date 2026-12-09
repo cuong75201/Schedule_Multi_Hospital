@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -21,6 +22,12 @@ public interface AppointmentRepository extends JpaRepository<AppointmentEntity, 
             UUID patientId, UUID windowId, List<AppointmentStatus> statuses);
 
     List<AppointmentEntity> findAllByPatient_IdOrderByBookedAtDescIdDesc(UUID patientId);
+
+    @EntityGraph(attributePaths = { "patient", "service", "service.department", "doctor", "window", "hospital" })
+    List<AppointmentEntity> findAllByHospital_IdOrderByWindow_WindowDateDescWindow_StartTimeAscBookedAtAsc(UUID hospitalId);
+
+    @EntityGraph(attributePaths = { "hospital", "service", "window" })
+    List<AppointmentEntity> findAllByStatusAndCheckedInAtIsNull(AppointmentStatus status);
 
     Optional<AppointmentEntity> findOneByIdAndPatient_Id(UUID appointmentId, UUID patientId);
 

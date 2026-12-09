@@ -36,6 +36,10 @@ public class JwtHelper {
     }
 
     public String generateJwtToken(UserDetailsImpl userPrincipal) {
+        return generateJwtToken(userPrincipal, "LOCAL");
+    }
+
+    public String generateJwtToken(UserDetailsImpl userPrincipal, String authProvider) {
         String accountType = userPrincipal.getAccountType();
         String username = switch (accountType) {
             case "USER" -> userPrincipal.getUsername();
@@ -49,6 +53,7 @@ public class JwtHelper {
                 .claim("username", username)
                 .claim("accountType", accountType)
                 .claim("status", userPrincipal.getStatus().name())
+                .claim("authProvider", authProvider != null ? authProvider : "LOCAL")
                 .issuedAt(issuedAt)
                 .expiration(new Date(Instant.now().plus(JWT_EXP_SECOND, ChronoUnit.SECONDS).toEpochMilli()))
                 .signWith(getSigningKey(), Jwts.SIG.HS256)

@@ -98,14 +98,21 @@ public class CheckInQueueService implements ICheckInQueueService {
             throw new AppException(ErrorCode.CHECK_IN_OUTSIDE_WINDOW);
         }
 
+        LocalDateTime checkedInAt = now.withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
         CheckInEntity checkIn = checkInRepository.save(CheckInEntity.builder()
                 .appointment(appointment)
                 .hospital(hospital)
                 .checkedInBy(staff)
                 .method(method)
+                .checkedInAt(checkedInAt)
                 .isLate(now.isAfter(start))
                 .note(note)
                 .build());
+        appointment.setCheckedInAt(checkedInAt);
+        appointment.setStatus(AppointmentStatus.WAITING);
+        enqueueWaitingAppointment(appointment);
+        UUID changedById = staff != null ? staff.getUserAccount().getId() : appointment.getPatient().getId();
+        recordStatusChange(appointment, AppointmentStatus.BOOKED, changedById, note);
         return new CheckIn(checkIn.getId(), checkIn.getAppointment().getId(),
                 checkIn.getHospital().getId(), staff == null ? null : staff.getId(),
                 checkIn.getMethod(), now, checkIn.isLate(), checkIn.getNote());

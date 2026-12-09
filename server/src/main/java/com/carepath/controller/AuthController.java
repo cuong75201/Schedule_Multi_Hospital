@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.carepath.configuration.CurrentUser;
 import com.carepath.contracts.IPatientAccountService.UserAccount;
+import com.carepath.dto.request.GoogleLoginRequest;
 import com.carepath.dto.request.LoginRequest;
 import com.carepath.dto.request.VerifyEmailOtpRequest;
 import com.carepath.dto.response.AboutMeResponse;
@@ -63,4 +64,9 @@ public class AuthController {
         return ApiResponse.<UserAccount>builder().result(result).build();
     }
 
+    @PostMapping("/google")
+    public ApiResponse<LoginResponse> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        LoginResponse res = this.authService.authenticateWithGoogle(request.idToken());
+        return ApiResponse.<LoginResponse>builder().result(res).build();
+    }
 }

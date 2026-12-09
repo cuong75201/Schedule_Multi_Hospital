@@ -16,7 +16,7 @@ import com.carepath.entities.enums.StaffRole;
 
 public interface HospitalStaffRepository extends JpaRepository<HospitalStaffEntity, UUID> {
 
-    boolean existsByHospital_IdAndUserAccount_IdAndRoleInAndStatusAndUserAccount_Status(
+    boolean existsByHospital_IdAndUserAccount_UsernameAndRoleInAndStatusAndUserAccount_Status(
             UUID hospitalId,
             String username,
             Collection<StaffRole> roles,

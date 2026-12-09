@@ -52,6 +52,7 @@ public enum ErrorCode {
     NOT_FOUND(404, "DATA NOT FOUND", HttpStatus.NOT_FOUND),
     CONFLICT(409, "DATA CONFLICT", HttpStatus.CONFLICT),
     INVALID_HOSPITAL_DATA(1041, "Invalid hospital data", HttpStatus.BAD_REQUEST),
+    GOOGLE_EMAIL_CHANGE_NOT_ALLOWED(1042, "Google-authenticated accounts cannot change email", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

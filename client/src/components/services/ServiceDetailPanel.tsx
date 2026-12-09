@@ -1,4 +1,5 @@
 import { Building2, CalendarPlus, CheckCircle2, Clock3, MapPin, ShieldCheck, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { DetailSection } from '@/components/hospital/HospitalDetailPanel';
 import type { DoctorSchedule } from '@/response/DoctorScheduleResponse';
@@ -99,6 +100,13 @@ export function ServiceDetailPanel({
   onDateChange,
   onRetry,
 }: ServiceDetailPanelProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const policy = details?.policy.data;
   const windows = details?.windows.data ?? [];
   const schedules = details?.schedules.data ?? [];
@@ -270,33 +278,46 @@ export function ServiceDetailPanel({
 
         {windows.length > 0 ? (
           <ul className="grid gap-gutter-sm sm:grid-cols-2">
-            {windows.map(({ window: win, capacity }) => (
-              <li
-                key={win.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant p-gutter-md"
-              >
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-mono-md text-primary tabular-nums">
-                    {formatTimeRange(win.startTime, win.endTime, service.hospital.timezone)}
-                  </span>
-                  <span className="font-body text-body-sm text-on-surface-variant">
-                    Sức chứa: {win.capacity}
-                    {capacity && capacity.overbookingLimit > 0
-                      ? ` (+${capacity.overbookingLimit} dự phòng)`
-                      : ''}
-                  </span>
-                </div>
-                <span
-                  className={`rounded-full px-2.5 py-1 font-label text-label-sm tabular-nums ${
-                    capacity && capacity.available === 0
-                      ? 'bg-error-container text-on-error-container'
-                      : 'bg-success-container text-on-success-container'
+            {windows.map(({ window: win, capacity }) => {
+              const startMs = Date.parse(win.startTime.split('[')[0]);
+              const isPast = !Number.isNaN(startMs) && startMs <= nowMs;
+              return (
+                <li
+                  key={win.id}
+                  className={`flex items-center justify-between gap-2 rounded-lg border border-outline-variant p-gutter-md ${
+                    isPast ? 'bg-surface-container-low opacity-60' : ''
                   }`}
                 >
-                  {capacity ? `Còn ${capacity.available} chỗ` : win.status}
-                </span>
-              </li>
-            ))}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-mono text-mono-md text-primary tabular-nums">
+                      {formatTimeRange(win.startTime, win.endTime, service.hospital.timezone)}
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      Sức chứa: {win.capacity}
+                      {capacity && capacity.overbookingLimit > 0
+                        ? ` (+${capacity.overbookingLimit} dự phòng)`
+                        : ''}
+                    </span>
+                    <span className="font-label text-label-sm text-primary">
+                      {win.doctorId
+                        ? `Chọn bác sĩ (#${win.doctorId.slice(0, 8).toUpperCase()})`
+                        : 'Phân bổ theo khoa (không cần chọn BS)'}
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-1 font-label text-label-sm tabular-nums ${
+                      isPast
+                        ? 'bg-surface-container text-on-surface-variant'
+                        : capacity && capacity.available === 0
+                          ? 'bg-error-container text-on-error-container'
+                          : 'bg-success-container text-on-success-container'
+                    }`}
+                  >
+                    {isPast ? 'Đã qua giờ' : capacity ? `Còn ${capacity.available} chỗ` : win.status}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <SectionStatus

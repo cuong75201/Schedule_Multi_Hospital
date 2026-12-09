@@ -17,6 +17,7 @@ import Loading from "./components/fallback/Loading";
 import NotFound from "./components/notfound/NotFound";
 import { ToastProvider } from "./context/Toast.context";
 import { AuthProvider } from "./context/Auth.context";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 
 const router = createBrowserRouter([
   {
@@ -106,12 +107,14 @@ const router = createBrowserRouter([
 ]);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Suspense fallback={<Loading />}>
-      <ToastProvider>
-        <AuthProvider>
-          <RouterProvider router={router} />
-        </AuthProvider>
-      </ToastProvider>
-    </Suspense>
+    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ""}>
+      <Suspense fallback={<Loading />}>
+        <ToastProvider>
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+        </ToastProvider>
+      </Suspense>
+    </GoogleOAuthProvider>
   </StrictMode>,
 );

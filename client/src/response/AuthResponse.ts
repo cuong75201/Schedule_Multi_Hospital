@@ -21,6 +21,7 @@ export type AboutMeResponse = {
   accountType: 'USER' | 'SUPERADMIN';
   hospitalRole: HospitalRoleResponse[];
   isVerified: boolean | null;
+  authProvider?: 'LOCAL' | 'GOOGLE' | string;
 };
 
 export type UserAccount = {

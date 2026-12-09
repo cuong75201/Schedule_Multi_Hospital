@@ -14,15 +14,27 @@ import {
   Search,
   ShieldCheck,
   Users,
+  Volume2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { useAdminContext } from '@/layout/admin/AdminLayout';
 import { useToast } from '@/context/Toast.context';
 import useCallApi from '@/hook/useCallApi';
+import type { AppointmentStatus, HospitalDispatchItem } from '@/response/AppointmentResponse';
 import type { DoctorSchedule } from '@/response/DoctorScheduleResponse';
 import type { Department, HospitalPolicy } from '@/response/HospitalDetailResponse';
 import type { Service } from '@/response/ServiceResponse';
+import {
+  callNextQueue,
+  callQueueByPosition,
+  completeQueueEntry,
+  getHospitalAppointments,
+  handleLateArrival,
+  setAppointmentPriority,
+  staffCheckInAppointment,
+  transitionAppointmentStatus,
+} from '@/service/AppointmentService';
 import { getHospitalSchedules } from '@/service/DoctorScheduleService';
 import {
   createDepartment,
@@ -48,97 +60,15 @@ type HospitalAdminPageProps = {
   section: AdminSection;
 };
 
-type QueueAppointmentStatus = 'IN_PROGRESS' | 'WAITING' | 'BOOKED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
-
-type QueueAppointmentItem = {
-  id: string;
-  queueNumber: string | null;
-  priority: boolean;
-  bookingCode: string;
-  patientName: string;
-  phone: string;
-  serviceName: string;
-  departmentName: string;
-  doctorName: string;
-  timeRange: string;
-  status: QueueAppointmentStatus;
-};
-
-const INITIAL_QUEUE_APPOINTMENTS: QueueAppointmentItem[] = [
-  {
-    id: 'appt-8041',
-    queueNumber: '#04',
-    priority: false,
-    bookingCode: 'CP-8041',
-    patientName: 'Trần Văn Hùng',
-    phone: '0903 112 458',
-    serviceName: 'Khám nội tổng quát',
-    departmentName: 'Khoa Nội (NOI)',
-    doctorName: 'BS. Nguyễn An',
-    timeRange: '08:00 – 08:30',
-    status: 'IN_PROGRESS',
-  },
-  {
-    id: 'appt-8042',
-    queueNumber: '#05',
-    priority: true,
-    bookingCode: 'CP-8042',
-    patientName: 'Nguyễn Thị Mai',
-    phone: '0918 774 309',
-    serviceName: 'Khám nội tổng quát',
-    departmentName: 'Khoa Nội (NOI)',
-    doctorName: 'BS. Nguyễn An',
-    timeRange: '08:30 – 09:00',
-    status: 'WAITING',
-  },
-  {
-    id: 'appt-8043',
-    queueNumber: '#06',
-    priority: false,
-    bookingCode: 'CP-8043',
-    patientName: 'Lê Hoàng Nam',
-    phone: '0932 665 120',
-    serviceName: 'Tái khám Nội tiết',
-    departmentName: 'Khoa Nội (NOI)',
-    doctorName: 'BS. Phạm Thu Hà',
-    timeRange: '08:30 – 09:00',
-    status: 'WAITING',
-  },
-  {
-    id: 'appt-8044',
-    queueNumber: null,
-    priority: false,
-    bookingCode: 'CP-8044',
-    patientName: 'Phạm Minh Tú',
-    phone: '0987 401 992',
-    serviceName: 'Khám nội tổng quát',
-    departmentName: 'Khoa Nội (NOI)',
-    doctorName: 'Phân bổ theo khoa',
-    timeRange: '09:00 – 09:30',
-    status: 'BOOKED',
-  },
-  {
-    id: 'appt-8045',
-    queueNumber: null,
-    priority: false,
-    bookingCode: 'CP-8045',
-    patientName: 'Võ Ngọc Lan',
-    phone: '0914 228 765',
-    serviceName: 'Khám & điện tâm đồ',
-    departmentName: 'Khoa Tim mạch (TIM)',
-    doctorName: 'BS. Trần Linh',
-    timeRange: '09:30 – 10:10',
-    status: 'BOOKED',
-  },
-];
-
-const QUEUE_STATUS_BADGE: Record<QueueAppointmentStatus, string> = {
+const QUEUE_STATUS_BADGE: Record<AppointmentStatus, string> = {
   IN_PROGRESS: 'bg-primary-soft text-on-primary-soft',
   WAITING: 'bg-warning-container text-on-warning-container',
   BOOKED: 'bg-surface-container-low text-on-surface',
+  CHECKED_IN: 'bg-primary-soft text-on-primary-soft',
   COMPLETED: 'bg-success-container text-on-success-container',
   NO_SHOW: 'bg-error-container text-on-error-container',
   CANCELLED: 'bg-surface-container text-on-surface-variant',
+  RESCHEDULED: 'bg-surface-container text-on-surface-variant',
 };
 
 const FORMAT_VND = new Intl.NumberFormat('vi-VN');
@@ -250,8 +180,12 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   const [editHospitalStatus, setEditHospitalStatus] = useState<'ACTIVE' | 'INACTIVE' | 'SUSPENDED'>('ACTIVE');
   const [savingHospital, setSavingHospital] = useState(false);
 
-  const [queueAppointments, setQueueAppointments] = useState<QueueAppointmentItem[]>(INITIAL_QUEUE_APPOINTMENTS);
+  const [queueAppointments, setQueueAppointments] = useState<HospitalDispatchItem[]>([]);
+  const [dispatchActionId, setDispatchActionId] = useState<string | null>(null);
+  const [dispatchAttempt, setDispatchAttempt] = useState(0);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'WAITING' | 'BOOKED' | 'IN_PROGRESS'>('ALL');
+  const [priorityOnly, setPriorityOnly] = useState(false);
+  const [timeSlotFilter, setTimeSlotFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [walletTxFilter, setWalletTxFilter] = useState<'ALL' | WalletTxKind>('ALL');
 
@@ -261,7 +195,21 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
 
     const loadData = async () => {
       try {
-        if (section === 'hospital' || section === 'services' || section === 'overview') {
+        if (section === 'overview') {
+          const [deptRes, svcRes, apptRes, polRes] = await Promise.all([
+            executeRef.current(() => getHospitalDepartments(hospitalId, controller.signal), controller.signal),
+            executeRef.current(
+              () => getServiceListByHospital(hospitalId, '0', '50', undefined, controller.signal),
+              controller.signal,
+            ),
+            executeRef.current(() => getHospitalAppointments(hospitalId, controller.signal), controller.signal),
+            executeRef.current(() => getEffectiveHospitalPolicy(hospitalId, controller.signal), controller.signal),
+          ]);
+          if (deptRes && !('failed' in deptRes) && deptRes.result) setDepartments(deptRes.result);
+          if (svcRes && !('failed' in svcRes) && svcRes.result) setServices(svcRes.result);
+          if (apptRes && !('failed' in apptRes) && apptRes.result) setQueueAppointments(apptRes.result);
+          if (polRes && !('failed' in polRes) && polRes.result) setPolicy(polRes.result);
+        } else if (section === 'hospital' || section === 'services') {
           const [deptRes, svcRes] = await Promise.all([
             executeRef.current(() => getHospitalDepartments(hospitalId, controller.signal), controller.signal),
             executeRef.current(
@@ -313,11 +261,77 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
 
     void loadData();
     return () => controller.abort();
-  }, [hospitalId, section, selectedPolicyServiceId]);
+  }, [hospitalId, section, selectedPolicyServiceId, dispatchAttempt]);
 
   const hospitalName = hospital?.name ?? 'Bệnh viện đang quản lý';
 
   if (section === 'overview') {
+    const bookedCount = queueAppointments.filter((a) => a.status === 'BOOKED').length;
+    const waitingAppointments = queueAppointments
+      .filter((a) => a.status === 'WAITING')
+      .sort((a, b) => (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER));
+    const waitingCount = waitingAppointments.length;
+    const nextWaiting = waitingAppointments[0];
+    const completedCount = queueAppointments.filter((a) => a.status === 'COMPLETED').length;
+    const noShowCount = queueAppointments.filter((a) => a.status === 'NO_SHOW').length;
+    const priorityCount = queueAppointments.filter((a) => a.priorityFlag).length;
+
+    const tz = hospital?.timezone ?? 'Asia/Ho_Chi_Minh';
+    const nowParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date());
+    const getPart = (type: Intl.DateTimeFormatPartTypes) =>
+      nowParts.find((p) => p.type === type)?.value ?? '00';
+    const todayDateStr = `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
+    const nowMinutes = Number(getPart('hour')) * 60 + Number(getPart('minute'));
+    const lateLimitMin = Math.min(policy?.checkinLateMin ?? 15, policy?.noShowAfterMin ?? 30);
+    const noShowAfterMinLimit = policy?.noShowAfterMin ?? 30;
+
+    const getBookedTiming = (item: HospitalDispatchItem) => {
+      const [hh, mm] = item.startTime.split(':').map(Number);
+      const startMinutes = (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
+      const isSameDay = item.windowDate === todayDateStr;
+      const isPastLateLimitSameDay = isSameDay && nowMinutes > startMinutes + lateLimitMin;
+      const isPastNoShowDeadline =
+        item.windowDate < todayDateStr || (isSameDay && nowMinutes > startMinutes + noShowAfterMinLimit);
+      const isInGracePeriod = isPastLateLimitSameDay && !isPastNoShowDeadline;
+      return { isPastLateLimitSameDay, isPastNoShowDeadline, isInGracePeriod };
+    };
+
+    const timeSlotOptions = Array.from(
+      new Set(queueAppointments.map((a) => `${a.startTime} – ${a.endTime}`)),
+    ).sort();
+
+    const filteredAppointments = queueAppointments.filter((item) => {
+      const matchesStatus = statusFilter === 'ALL' || item.status === statusFilter;
+      const matchesPriority = !priorityOnly || item.priorityFlag;
+      const itemSlot = `${item.startTime} – ${item.endTime}`;
+      const matchesTimeSlot = timeSlotFilter === 'ALL' || itemSlot === timeSlotFilter;
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return matchesStatus && matchesPriority && matchesTimeSlot;
+      const haystack =
+        `${item.bookingCode} ${item.patientName} ${item.patientPhone} ${item.serviceName} ${item.doctorName ?? ''}`.toLowerCase();
+      return matchesStatus && matchesPriority && matchesTimeSlot && haystack.includes(q);
+    });
+
+    const runDispatchAction = async (appointmentId: string, action: () => Promise<unknown>, successMessage: string) => {
+      setDispatchActionId(appointmentId);
+      try {
+        const res = await action();
+        if (res && typeof res === 'object' && 'failed' in res && res.failed) return;
+        showToast('Thành công', successMessage, 'success');
+        setDispatchAttempt((prev) => prev + 1);
+      } finally {
+        setDispatchActionId(null);
+      }
+    };
+
     return (
       <section className="flex flex-col gap-gutter-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
@@ -327,7 +341,7 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
               Theo dõi lượt khám, check-in và phân bổ hàng đợi tại {hospitalName}.
             </p>
           </div>
-          <div className="flex items-center gap-gutter-sm">
+          <div className="flex flex-wrap items-center gap-gutter-sm">
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-md">
               <Building2 size={15} aria-hidden="true" />
               <span>{departments.length} chuyên khoa</span>
@@ -336,16 +350,58 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
               <ClipboardList size={15} aria-hidden="true" />
               <span>{services.length} dịch vụ</span>
             </span>
+            <button
+              type="button"
+              disabled={!nextWaiting || dispatchActionId !== null}
+              onClick={() => {
+                if (!nextWaiting) return;
+                const nextPosLabel =
+                  nextWaiting.queuePosition !== null
+                    ? `#${String(nextWaiting.queuePosition).padStart(2, '0')}`
+                    : nextWaiting.bookingCode;
+                void runDispatchAction(
+                  nextWaiting.appointmentId,
+                  async () => {
+                    const callRes = await executeMutation(() =>
+                      callNextQueue(hospitalId, `${nextWaiting.windowDate}T00:00:00+07:00`),
+                    );
+                    if (!callRes || 'failed' in callRes || !callRes.result) {
+                      return callRes;
+                    }
+                    const calledAppointmentId = callRes.result.appointmentId;
+                    return executeMutation(() =>
+                      transitionAppointmentStatus(
+                        hospitalId,
+                        calledAppointmentId,
+                        'IN_PROGRESS',
+                        'Admin gọi số tiếp theo',
+                      ),
+                    );
+                  },
+                  `Đã gọi số tiếp theo ${nextPosLabel} (${nextWaiting.patientName}).`,
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Volume2 size={16} aria-hidden="true" />
+              <span>
+                {nextWaiting && nextWaiting.queuePosition !== null
+                  ? `Gọi số tiếp theo (#${String(nextWaiting.queuePosition).padStart(2, '0')})`
+                  : 'Gọi số tiếp theo'}
+              </span>
+            </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
           <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Lịch hẹn hôm nay</span>
+            <span className="font-label text-label-sm text-on-surface-variant">Tổng lịch hẹn</span>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-headline text-headline-md text-on-surface tabular-nums">42</span>
+              <span className="font-headline text-headline-md text-on-surface tabular-nums">
+                {queueAppointments.length}
+              </span>
               <span className="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm">
-                BOOKED: 18
+                BOOKED: {bookedCount}
               </span>
             </div>
           </div>
@@ -353,7 +409,7 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
           <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Đang chờ hàng đợi</span>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-headline text-headline-md text-primary tabular-nums">11</span>
+              <span className="font-headline text-headline-md text-primary tabular-nums">{waitingCount}</span>
               <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
                 WAITING
               </span>
@@ -363,7 +419,7 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
           <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Đã hoàn thành</span>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-headline text-headline-md text-on-surface tabular-nums">13</span>
+              <span className="font-headline text-headline-md text-on-surface tabular-nums">{completedCount}</span>
               <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
                 COMPLETED
               </span>
@@ -373,7 +429,7 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
           <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Ngoại lệ / Vắng mặt</span>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-headline text-headline-md text-on-surface tabular-nums">2</span>
+              <span className="font-headline text-headline-md text-on-surface tabular-nums">{noShowCount}</span>
               <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">
                 NO_SHOW
               </span>
@@ -405,19 +461,46 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                   {chip.label}
                 </button>
               ))}
+              <button
+                type="button"
+                aria-pressed={priorityOnly}
+                onClick={() => setPriorityOnly((prev) => !prev)}
+                className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors cursor-pointer ${
+                  priorityOnly
+                    ? 'bg-tertiary text-on-tertiary'
+                    : 'bg-tertiary-container text-on-tertiary-container hover:opacity-90'
+                }`}
+              >
+                Ưu tiên ({priorityCount})
+              </button>
             </div>
 
-            <label className="relative flex items-center sm:w-64">
-              <span className="sr-only">Tìm mã đặt lịch hoặc bệnh nhân</span>
-              <Search size={18} className="text-on-surface-variant absolute left-3" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm bookingCode, tên BN..."
-                className="w-full rounded-md bg-surface-container-lowest border border-outline-variant pl-9 pr-3 py-1.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
-              />
-            </label>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm">
+              <div className="sm:w-48">
+                <SelectDropdown
+                  value={timeSlotFilter}
+                  onChange={setTimeSlotFilter}
+                  ariaLabel="Lọc theo khung giờ"
+                  className="py-1.5 text-body-sm"
+                  options={[
+                    { value: 'ALL', label: 'Tất cả khung giờ' },
+                    ...timeSlotOptions.map((slot) => ({ value: slot, label: slot })),
+                  ]}
+                />
+              </div>
+
+              <label className="relative flex items-center sm:w-64">
+                <span className="sr-only">Tìm mã đặt lịch hoặc bệnh nhân</span>
+                <Search size={18} className="text-on-surface-variant absolute left-3" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm bookingCode, tên BN..."
+                  className="w-full rounded-md bg-surface-container-lowest border border-outline-variant pl-9 pr-3 py-1.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
+                />
+              </label>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -433,124 +516,242 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container font-body text-body-sm">
-                {queueAppointments
-                  .filter((item) => {
-                    const matchesStatus = statusFilter === 'ALL' || item.status === statusFilter;
-                    const q = searchQuery.trim().toLowerCase();
-                    if (!q) return matchesStatus;
-                    const haystack =
-                      `${item.bookingCode} ${item.patientName} ${item.serviceName} ${item.doctorName}`.toLowerCase();
-                    return matchesStatus && haystack.includes(q);
-                  })
-                  .map((item) => (
-                    <tr key={item.id}>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`font-mono text-mono-md tabular-nums ${
-                                item.queueNumber ? 'text-primary' : 'text-on-surface-variant'
-                              }`}
-                            >
-                              {item.queueNumber ?? '—'}
+                {loading && queueAppointments.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-6 px-4 text-center text-on-surface-variant">
+                      Đang tải danh sách lịch hẹn và hàng đợi...
+                    </td>
+                  </tr>
+                ) : filteredAppointments.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-6 px-4 text-center text-on-surface-variant">
+                      Không có lịch hẹn nào phù hợp.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredAppointments.map((item) => {
+                    const queueNumber =
+                      item.queuePosition !== null ? `#${String(item.queuePosition).padStart(2, '0')}` : null;
+                    const busy = dispatchActionId === item.appointmentId;
+                    const bookedTiming = item.status === 'BOOKED' ? getBookedTiming(item) : null;
+                    return (
+                      <tr key={item.appointmentId}>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-col">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`font-mono text-mono-md tabular-nums ${
+                                  queueNumber ? 'text-primary' : 'text-on-surface-variant'
+                                }`}
+                              >
+                                {queueNumber ?? '—'}
+                              </span>
+                              {item.priorityFlag && (
+                                <span className="px-1.5 py-0.5 rounded bg-tertiary-container text-on-tertiary-container font-label text-label-sm">
+                                  Ưu tiên
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-mono text-mono-sm text-on-surface-variant">{item.bookingCode}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-col">
+                            <span className="font-label text-label-md text-on-surface">{item.patientName}</span>
+                            <span className="text-on-surface-variant">{item.patientPhone || '—'}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-col">
+                            <span className="text-on-surface">{item.serviceName}</span>
+                            <span className="text-on-surface-variant">{item.departmentName}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-col">
+                            <span className="text-on-surface">{item.doctorName ?? 'Phân bổ theo khoa'}</span>
+                            <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                              {item.startTime} – {item.endTime} · {item.windowDate}
                             </span>
-                            {item.priority && (
-                              <span className="px-1.5 py-0.5 rounded bg-tertiary-container text-on-tertiary-container font-label text-label-sm">
-                                Ưu tiên
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-col items-start gap-1">
+                            <span
+                              className={`px-2.5 py-1 rounded-full font-label text-label-sm ${QUEUE_STATUS_BADGE[item.status]}`}
+                            >
+                              {item.status}
+                            </span>
+                            {bookedTiming?.isInGracePeriod && (
+                              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-800 font-label text-label-sm">
+                                Quá hạn check-in · Chờ xử lý
                               </span>
                             )}
                           </div>
-                          <span className="font-mono text-mono-sm text-on-surface-variant">{item.bookingCode}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-col">
-                          <span className="font-label text-label-md text-on-surface">{item.patientName}</span>
-                          <span className="text-on-surface-variant">{item.phone}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-col">
-                          <span className="text-on-surface">{item.serviceName}</span>
-                          <span className="text-on-surface-variant">{item.departmentName}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-col">
-                          <span className="text-on-surface">{item.doctorName}</span>
-                          <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                            {item.timeRange}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2.5 py-1 rounded-full font-label text-label-sm ${QUEUE_STATUS_BADGE[item.status]}`}>
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        {item.status === 'IN_PROGRESS' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setQueueAppointments((prev) =>
-                                prev.map((row) => (row.id === item.id ? { ...row, status: 'COMPLETED' } : row)),
-                              )
-                            }
-                            className="px-3 py-1.5 rounded-md bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90 cursor-pointer"
-                          >
-                            Hoàn thành
-                          </button>
-                        )}
-                        {item.status === 'WAITING' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setQueueAppointments((prev) =>
-                                prev.map((row) => (row.id === item.id ? { ...row, status: 'IN_PROGRESS' } : row)),
-                              )
-                            }
-                            className="px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container cursor-pointer"
-                          >
-                            Gọi số {item.queueNumber}
-                          </button>
-                        )}
-                        {item.status === 'BOOKED' && (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setQueueAppointments((prev) => {
-                                  const maxNum = prev.reduce((max, row) => {
-                                    const num = row.queueNumber ? Number.parseInt(row.queueNumber.slice(1), 10) : 0;
-                                    return Number.isNaN(num) ? max : Math.max(max, num);
-                                  }, 0);
-                                  const nextQueue = `#${String(maxNum + 1).padStart(2, '0')}`;
-                                  return prev.map((row) =>
-                                    row.id === item.id ? { ...row, status: 'WAITING', queueNumber: nextQueue } : row,
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            {(item.status === 'BOOKED' || item.status === 'CHECKED_IN' || item.status === 'WAITING') && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => {
+                                  const nextPriority = !item.priorityFlag;
+                                  void runDispatchAction(
+                                    item.appointmentId,
+                                    () =>
+                                      executeMutation(() =>
+                                        setAppointmentPriority(
+                                          hospitalId,
+                                          item.appointmentId,
+                                          nextPriority,
+                                          nextPriority ? 'Ưu tiên tiếp nhận theo chỉ định bệnh viện' : undefined,
+                                        ),
+                                      ),
+                                    nextPriority
+                                      ? `Đã đánh dấu ưu tiên cho ${item.bookingCode}.`
+                                      : `Đã bỏ ưu tiên cho ${item.bookingCode}.`,
                                   );
-                                })
-                              }
-                              className="px-2.5 py-1.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer"
-                            >
-                              Check-in
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setQueueAppointments((prev) =>
-                                  prev.map((row) => (row.id === item.id ? { ...row, status: 'NO_SHOW' } : row)),
-                                )
-                              }
-                              className="px-2.5 py-1.5 rounded-md bg-error-container text-on-error-container font-label text-label-sm hover:opacity-90 cursor-pointer"
-                            >
-                              NO_SHOW
-                            </button>
+                                }}
+                                className={`px-2.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer disabled:opacity-50 ${
+                                  item.priorityFlag
+                                    ? 'bg-tertiary-container text-on-tertiary-container hover:opacity-90'
+                                    : 'bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container'
+                                }`}
+                              >
+                                {item.priorityFlag ? 'Bỏ ưu tiên' : 'Ưu tiên'}
+                              </button>
+                            )}
+                            {item.status === 'IN_PROGRESS' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void runDispatchAction(
+                                    item.appointmentId,
+                                    () =>
+                                      executeMutation(() =>
+                                        item.queueEntryId
+                                          ? completeQueueEntry(hospitalId, item.queueEntryId)
+                                          : transitionAppointmentStatus(hospitalId, item.appointmentId, 'COMPLETED'),
+                                      ),
+                                    `Đã hoàn thành lượt khám ${item.bookingCode}.`,
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-md bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90 cursor-pointer disabled:opacity-50"
+                              >
+                                Hoàn thành
+                              </button>
+                            )}
+                            {item.status === 'WAITING' && item.queuePosition !== null && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void runDispatchAction(
+                                    item.appointmentId,
+                                    async () => {
+                                      const callRes = await executeMutation(() =>
+                                        callQueueByPosition(
+                                          hospitalId,
+                                          `${item.windowDate}T00:00:00+07:00`,
+                                          item.queuePosition!,
+                                        ),
+                                      );
+                                      if (callRes && typeof callRes === 'object' && 'failed' in callRes && callRes.failed) {
+                                        return callRes;
+                                      }
+                                      return executeMutation(() =>
+                                        transitionAppointmentStatus(
+                                          hospitalId,
+                                          item.appointmentId,
+                                          'IN_PROGRESS',
+                                          'Admin gọi số vào khám',
+                                        ),
+                                      );
+                                    },
+                                    `Đã gọi số ${queueNumber} (${item.patientName}).`,
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container cursor-pointer disabled:opacity-50"
+                              >
+                                Gọi số {queueNumber}
+                              </button>
+                            )}
+                            {item.status === 'BOOKED' && (
+                              <>
+                                {bookedTiming?.isPastLateLimitSameDay ? (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void runDispatchAction(
+                                        item.appointmentId,
+                                        () =>
+                                          executeMutation(() =>
+                                            handleLateArrival(hospitalId, item.appointmentId, 'MOVE_TO_END'),
+                                          ),
+                                        `Đã tiếp nhận trễ và xếp ${item.bookingCode} vào cuối hàng đợi.`,
+                                      )
+                                    }
+                                    className="px-2.5 py-1.5 rounded-md bg-amber-500/15 text-amber-800 border border-amber-500/30 font-label text-label-sm hover:bg-amber-500/25 cursor-pointer disabled:opacity-50"
+                                  >
+                                    Nhận trễ (cuối hàng)
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void runDispatchAction(
+                                        item.appointmentId,
+                                        () =>
+                                          executeMutation(() =>
+                                            staffCheckInAppointment(hospitalId, item.appointmentId),
+                                          ),
+                                        `Đã check-in ${item.bookingCode} vào hàng đợi.`,
+                                      )
+                                    }
+                                    className="px-2.5 py-1.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50"
+                                  >
+                                    Check-in
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={busy || !bookedTiming?.isPastNoShowDeadline}
+                                  title={
+                                    bookedTiming?.isPastNoShowDeadline
+                                      ? 'Đánh dấu vắng mặt'
+                                      : `Chỉ được đánh dấu sau ${noShowAfterMinLimit} phút từ giờ hẹn`
+                                  }
+                                  onClick={() =>
+                                    void runDispatchAction(
+                                      item.appointmentId,
+                                      () =>
+                                        executeMutation(() =>
+                                          transitionAppointmentStatus(
+                                            hospitalId,
+                                            item.appointmentId,
+                                            'NO_SHOW',
+                                            'Admin đánh dấu vắng mặt',
+                                          ),
+                                        ),
+                                      `Đã đánh dấu NO_SHOW cho ${item.bookingCode}.`,
+                                    )
+                                  }
+                                  className="px-2.5 py-1.5 rounded-md bg-error-container text-on-error-container font-label text-label-sm hover:opacity-90 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  NO_SHOW
+                                </button>
+                              </>
+                            )}
                           </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -967,13 +1168,12 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
         <div className="flex flex-col gap-1">
           <h1 className="font-headline text-headline-md text-on-surface">Chính sách tiếp nhận &amp; Hủy lịch</h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Cấu hình đầy đủ các quy tắc đặt lịch, check-in, hủy lịch và no-show theo bảng{' '}
-            <code className="font-mono text-mono-sm text-on-surface">HospitalPolicy</code> cho {hospitalName}.
+            Thiết lập quy tắc đặt lịch, check-in, hủy lịch, vắng mặt và đặt vượt cho {hospitalName}.
           </p>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-w-4xl">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-surface-container">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg w-full">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm pb-gutter-md border-b border-surface-container">
             <div className="flex items-center gap-2 text-primary font-label text-label-md">
               <ShieldCheck size={18} aria-hidden="true" />
               <span>
@@ -981,19 +1181,19 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                   ? policy.serviceId
                     ? 'Đang áp dụng chính sách riêng theo dịch vụ'
                     : 'Đang áp dụng chính sách mặc định của bệnh viện'
-                  : 'Chính sách mặc định'}
+                  : 'Đang dùng chính sách mặc định'}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 min-w-0 sm:w-72">
-              <span className="font-label text-label-sm text-on-surface-variant shrink-0">Phạm vi (serviceId):</span>
+            <div className="flex items-center gap-2 min-w-0 sm:w-80">
+              <span className="font-label text-label-sm text-on-surface-variant shrink-0">Áp dụng cho:</span>
               <SelectDropdown
                 value={selectedPolicyServiceId}
                 onChange={setSelectedPolicyServiceId}
-                ariaLabel="Phạm vi chính sách"
+                ariaLabel="Phạm vi áp dụng chính sách"
                 className="bg-surface-container-low py-1.5 text-body-sm"
                 options={[
-                  { value: '', label: 'Mặc định toàn bệnh viện (NULL)' },
+                  { value: '', label: 'Mặc định toàn bệnh viện' },
                   ...services.map((svc) => ({
                     value: svc.id,
                     label: `${svc.code} — ${svc.name}`,
@@ -1003,155 +1203,210 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-on-surface">Đặt trước tối đa (bookingAdvanceDays)</span>
-              <input
-                type="number"
-                min={0}
-                value={bookingAdvanceDays}
-                onChange={(e) => setBookingAdvanceDays(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-mono-md text-on-surface"
-              />
-              <span className="font-body text-body-sm text-on-surface-variant">Đơn vị: ngày (mặc định 30)</span>
-            </label>
+          <div className="flex flex-col gap-gutter-sm">
+            <h2 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider">
+              Giới hạn thời gian &amp; Sức chứa
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface">Đặt trước tối đa</span>
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    min={0}
+                    value={bookingAdvanceDays}
+                    onChange={(e) => setBookingAdvanceDays(e.target.value)}
+                    className="w-full rounded-md border border-outline-variant bg-surface-container-low pl-3 pr-14 py-2 font-mono text-mono-md text-on-surface"
+                  />
+                  <span className="absolute right-3 font-body text-body-sm text-on-surface-variant pointer-events-none">
+                    ngày
+                  </span>
+                </div>
+                <span className="font-body text-body-sm text-on-surface-variant">Mặc định: 30 ngày</span>
+              </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-on-surface">Check-in sớm (checkinEarlyMin)</span>
-              <input
-                type="number"
-                min={0}
-                value={checkinEarlyMin}
-                onChange={(e) => setCheckinEarlyMin(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-mono-md text-on-surface"
-              />
-              <span className="font-body text-body-sm text-on-surface-variant">Đơn vị: phút (mặc định 30)</span>
-            </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface">Check-in sớm tối đa</span>
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    min={0}
+                    value={checkinEarlyMin}
+                    onChange={(e) => setCheckinEarlyMin(e.target.value)}
+                    className="w-full rounded-md border border-outline-variant bg-surface-container-low pl-3 pr-14 py-2 font-mono text-mono-md text-on-surface"
+                  />
+                  <span className="absolute right-3 font-body text-body-sm text-on-surface-variant pointer-events-none">
+                    phút
+                  </span>
+                </div>
+                <span className="font-body text-body-sm text-on-surface-variant">Trước giờ hẹn · Mặc định: 30 phút</span>
+              </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-on-surface">Check-in trễ tối đa (checkinLateMin)</span>
-              <input
-                type="number"
-                min={0}
-                value={checkinLateMin}
-                onChange={(e) => setCheckinLateMin(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-mono-md text-on-surface"
-              />
-              <span className="font-body text-body-sm text-on-surface-variant">Đơn vị: phút (mặc định 15)</span>
-            </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface">Check-in trễ tối đa</span>
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    min={0}
+                    value={checkinLateMin}
+                    onChange={(e) => setCheckinLateMin(e.target.value)}
+                    className="w-full rounded-md border border-outline-variant bg-surface-container-low pl-3 pr-14 py-2 font-mono text-mono-md text-on-surface"
+                  />
+                  <span className="absolute right-3 font-body text-body-sm text-on-surface-variant pointer-events-none">
+                    phút
+                  </span>
+                </div>
+                <span className="font-body text-body-sm text-on-surface-variant">Sau giờ hẹn · Mặc định: 15 phút</span>
+              </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-on-surface">Hạn hủy lịch (cancelCutoffMin)</span>
-              <input
-                type="number"
-                min={0}
-                value={cancelCutoffMin}
-                onChange={(e) => setCancelCutoffMin(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-mono-md text-on-surface"
-              />
-              <span className="font-body text-body-sm text-on-surface-variant">Đơn vị: phút (mặc định 120)</span>
-            </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface">Hạn hủy lịch trước giờ hẹn</span>
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    min={0}
+                    value={cancelCutoffMin}
+                    onChange={(e) => setCancelCutoffMin(e.target.value)}
+                    className="w-full rounded-md border border-outline-variant bg-surface-container-low pl-3 pr-14 py-2 font-mono text-mono-md text-on-surface"
+                  />
+                  <span className="absolute right-3 font-body text-body-sm text-on-surface-variant pointer-events-none">
+                    phút
+                  </span>
+                </div>
+                <span className="font-body text-body-sm text-on-surface-variant">Mặc định: 120 phút</span>
+              </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-on-surface">Đánh dấu vắng mặt (noShowAfterMin)</span>
-              <input
-                type="number"
-                min={0}
-                value={noShowAfterMin}
-                onChange={(e) => setNoShowAfterMin(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-mono-md text-on-surface"
-              />
-              <span className="font-body text-body-sm text-on-surface-variant">Đơn vị: phút sau giờ hẹn (mặc định 30)</span>
-            </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface">Đánh dấu vắng mặt (No-show)</span>
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    min={0}
+                    value={noShowAfterMin}
+                    onChange={(e) => setNoShowAfterMin(e.target.value)}
+                    className="w-full rounded-md border border-outline-variant bg-surface-container-low pl-3 pr-14 py-2 font-mono text-mono-md text-on-surface"
+                  />
+                  <span className="absolute right-3 font-body text-body-sm text-on-surface-variant pointer-events-none">
+                    phút
+                  </span>
+                </div>
+                <span className="font-body text-body-sm text-on-surface-variant">Sau giờ hẹn · Mặc định: 30 phút</span>
+              </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-on-surface">Tỷ lệ đặt vượt (overbookingLimitPct)</span>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step="0.5"
-                disabled={!allowOverbooking}
-                value={overbookingLimitPct}
-                onChange={(e) => setOverbookingLimitPct(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-mono-md text-on-surface disabled:opacity-50"
-              />
-              <span className="font-body text-body-sm text-on-surface-variant">Phần trăm vượt sức chứa (0 – 100%)</span>
-            </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface">Giới hạn đặt vượt</span>
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.5"
+                    disabled={!allowOverbooking}
+                    value={overbookingLimitPct}
+                    onChange={(e) => setOverbookingLimitPct(e.target.value)}
+                    className="w-full rounded-md border border-outline-variant bg-surface-container-low pl-3 pr-10 py-2 font-mono text-mono-md text-on-surface disabled:opacity-50"
+                  />
+                  <span className="absolute right-3 font-body text-body-sm text-on-surface-variant pointer-events-none">
+                    %
+                  </span>
+                </div>
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  {allowOverbooking ? 'Tỷ lệ vượt sức chứa (0 – 100%)' : 'Bật đặt vượt bên dưới để chỉnh'}
+                </span>
+              </label>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm pt-2">
-            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-outline-variant bg-surface-container-low cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allowOverbooking}
-                onChange={(e) => setAllowOverbooking(e.target.checked)}
-                className="mt-0.5 rounded border-outline text-primary"
-              />
-              <div className="flex flex-col">
-                <span className="font-label text-label-md text-on-surface">allowOverbooking</span>
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  Cho phép đặt lịch vượt quá sức chứa tiêu chuẩn
-                </span>
-              </div>
-            </label>
+          <div className="flex flex-col gap-gutter-sm">
+            <h2 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider">
+              Tùy chọn vận hành
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <label className="flex items-start gap-3 p-3.5 rounded-lg border border-outline-variant bg-surface-container-low hover:border-outline transition-colors cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowOverbooking}
+                  onChange={(e) => setAllowOverbooking(e.target.checked)}
+                  className="mt-1 rounded border-outline text-primary"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-label text-label-md text-on-surface">Cho phép đặt vượt sức chứa</span>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Nhận thêm lịch khám vượt quá sức chứa tiêu chuẩn theo tỷ lệ giới hạn.
+                  </span>
+                </div>
+              </label>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-outline-variant bg-surface-container-low cursor-pointer">
-              <input
-                type="checkbox"
-                checked={preventDuplicateBooking}
-                onChange={(e) => setPreventDuplicateBooking(e.target.checked)}
-                className="mt-0.5 rounded border-outline text-primary"
-              />
-              <div className="flex flex-col">
-                <span className="font-label text-label-md text-on-surface">preventDuplicateBooking</span>
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  Ngăn bệnh nhân tạo các lịch khám bị trùng lặp
-                </span>
-              </div>
-            </label>
+              <label className="flex items-start gap-3 p-3.5 rounded-lg border border-outline-variant bg-surface-container-low hover:border-outline transition-colors cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={preventDuplicateBooking}
+                  onChange={(e) => setPreventDuplicateBooking(e.target.checked)}
+                  className="mt-1 rounded border-outline text-primary"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-label text-label-md text-on-surface">Chặn đặt lịch trùng</span>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Ngăn bệnh nhân tạo các lịch khám bị trùng lặp.
+                  </span>
+                </div>
+              </label>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-outline-variant bg-surface-container-low cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allowSelfCancelAfterCutoff}
-                onChange={(e) => setAllowSelfCancelAfterCutoff(e.target.checked)}
-                className="mt-0.5 rounded border-outline text-primary"
-              />
-              <div className="flex flex-col">
-                <span className="font-label text-label-md text-on-surface">allowSelfCancelAfterCutoff</span>
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  Cho phép bệnh nhân tự hủy lịch sau thời hạn hủy
-                </span>
-              </div>
-            </label>
+              <label className="flex items-start gap-3 p-3.5 rounded-lg border border-outline-variant bg-surface-container-low hover:border-outline transition-colors cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowSelfCancelAfterCutoff}
+                  onChange={(e) => setAllowSelfCancelAfterCutoff(e.target.checked)}
+                  className="mt-1 rounded border-outline text-primary"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-label text-label-md text-on-surface">Cho phép tự hủy sau hạn</span>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Bệnh nhân vẫn có thể tự hủy lịch sau khi quá thời hạn hủy.
+                  </span>
+                </div>
+              </label>
 
-            <div className="flex items-start gap-2.5 p-3 rounded-lg border border-outline-variant bg-surface-container-low">
-              <input
-                type="checkbox"
-                checked={priorityPolicyEnabled}
-                readOnly
-                disabled
-                className="mt-0.5 rounded border-outline text-primary"
-              />
-              <div className="flex flex-col">
-                <span className="font-label text-label-md text-on-surface">priorityPolicyEnabled</span>
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  Chính sách ưu tiên tiếp nhận ({priorityPolicyEnabled ? 'Đang bật' : 'Đang tắt'})
-                </span>
+              <div className="flex items-start gap-3 p-3.5 rounded-lg border border-outline-variant bg-surface-container-low/70">
+                <input
+                  type="checkbox"
+                  checked={priorityPolicyEnabled}
+                  readOnly
+                  disabled
+                  className="mt-1 rounded border-outline text-primary"
+                />
+                <div className="flex flex-col gap-0.5 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label text-label-md text-on-surface">Chính sách ưu tiên tiếp nhận</span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full font-label text-label-sm ${
+                        priorityPolicyEnabled
+                          ? 'bg-emerald-500/10 text-emerald-700'
+                          : 'bg-surface-container text-on-surface-variant'
+                      }`}
+                    >
+                      {priorityPolicyEnabled ? 'Đang bật' : 'Đang tắt'}
+                    </span>
+                  </div>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Cho phép nhân viên đánh dấu ưu tiên trong quy trình tiếp nhận.
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-surface-container gap-2">
-            <span className="font-mono text-mono-sm text-on-surface-variant">
-              {policy?.id ? `Policy ID: ${policy.id}` : 'Chưa có bản ghi riêng — dùng mặc định'}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-gutter-sm border-t border-surface-container gap-2">
+            <span className="font-body text-body-sm text-on-surface-variant">
+              {policy?.id
+                ? `Mã cấu hình: ${policy.id}`
+                : 'Chưa có bản ghi riêng — hệ thống đang dùng cấu hình mặc định'}
             </span>
             <button
               type="button"
               disabled={savingPolicy || loading}
               onClick={handleSavePolicy}
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer disabled:opacity-50"
             >
               <Save size={16} aria-hidden="true" />
               <span>{savingPolicy ? 'Đang lưu...' : 'Lưu chính sách'}</span>
@@ -1193,6 +1448,33 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   }
 
   if (section === 'schedules') {
+    const tz = hospital?.timezone ?? 'Asia/Ho_Chi_Minh';
+    const timeFmt = new Intl.DateTimeFormat('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: tz,
+    });
+    const dateFmt = new Intl.DateTimeFormat('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: tz,
+    });
+    const formatScheduleTime = (value: string) => {
+      const parsed = new Date(value.split('[')[0]);
+      return Number.isNaN(parsed.getTime()) ? value : timeFmt.format(parsed);
+    };
+    const formatScheduleDate = (value: string) => {
+      const parsed = new Date(value.split('[')[0]);
+      return Number.isNaN(parsed.getTime()) ? '' : dateFmt.format(parsed);
+    };
+    const shiftLabelMap = {
+      MORNING: 'Ca sáng (MORNING)',
+      AFTERNOON: 'Ca chiều (AFTERNOON)',
+      EVENING: 'Ca tối (EVENING)',
+    } as const;
+
     return (
       <section className="flex flex-col gap-gutter-lg">
         <div className="flex flex-col gap-1">
@@ -1222,29 +1504,37 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container">
-                  {schedules.map((sch) => (
-                    <tr key={sch.id} className="font-body text-body-md">
-                      <td className="py-3 pr-4 font-mono text-mono-sm text-on-surface">{sch.doctorId}</td>
-                      <td className="py-3 pr-4 font-label text-label-md">{sch.shift}</td>
-                      <td className="py-3 pr-4 font-mono text-mono-sm">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={14} aria-hidden="true" />
-                          {sch.startTime} - {sch.endTime}
-                        </span>
-                      </td>
-                      <td className="py-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
-                            sch.status === 'ACTIVE'
-                              ? 'bg-success-container text-on-success-container'
-                              : 'bg-warning-container text-on-warning-container'
-                          }`}
-                        >
-                          {sch.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {schedules.map((sch) => {
+                    const dateLabel = formatScheduleDate(sch.startTime);
+                    return (
+                      <tr key={sch.id} className="font-body text-body-md">
+                        <td className="py-3 pr-4 font-mono text-mono-sm text-on-surface">{sch.doctorId}</td>
+                        <td className="py-3 pr-4 font-label text-label-md">
+                          {shiftLabelMap[sch.shift] ?? sch.shift}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-mono-sm">
+                          <span className="inline-flex items-center gap-1.5 tabular-nums">
+                            <Clock size={14} aria-hidden="true" />
+                            <span>
+                              {formatScheduleTime(sch.startTime)} – {formatScheduleTime(sch.endTime)}
+                              {dateLabel ? ` · ${dateLabel}` : ''}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="py-3">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                              sch.status === 'ACTIVE'
+                                ? 'bg-success-container text-on-success-container'
+                                : 'bg-warning-container text-on-warning-container'
+                            }`}
+                          >
+                            {sch.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
