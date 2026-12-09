@@ -12,6 +12,38 @@ export const getHospitalDirectory = (page: number, q: string, status?: Hospital[
 export const getServiceListByHospital = (hospitalId: string, page: string, size: string, sort?: string, signal?: AbortSignal) =>
     api.get<Service[]>(`/hospitals/${encodeURIComponent(hospitalId)}/services`, { params: { page, size, sort }, signal });
 
+export type CreateServicePayload = {
+    departmentId: string;
+    code: string;
+    name: string;
+    durationMin: number | null;
+    price: number | null;
+    requiresDoctorSelection: boolean;
+};
+
+export const createService = (
+    hospitalId: string,
+    payload: CreateServicePayload,
+    signal?: AbortSignal,
+) =>
+    api.post<Service, CreateServicePayload>(
+        `/hospitals/${encodeURIComponent(hospitalId)}/services`,
+        payload,
+        { signal },
+    );
+
+export const setServiceDoctorSelection = (
+    hospitalId: string,
+    serviceId: string,
+    requiresDoctorSelection: boolean,
+    signal?: AbortSignal,
+) =>
+    api.patch<Service, { requiresDoctorSelection: boolean }>(
+        `/hospitals/${encodeURIComponent(hospitalId)}/services/${encodeURIComponent(serviceId)}/doctor-selection`,
+        { requiresDoctorSelection },
+        { signal },
+    );
+
 export const getServiceList = (page = "0", size = "20", sort?: string, signal?: AbortSignal) =>
     api.get<Service[]>("/services", { params: { page, size, sort }, signal });
 
