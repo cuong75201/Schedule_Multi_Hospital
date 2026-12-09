@@ -9,4 +9,4 @@ import lombok.Builder;
 
 @Builder 
     
-public record AboutMeResponse( UUID accountId, String username, AccountType accountType, List<HospitalRoleResponse> hospitalRole, Boolean isVerified) {}
+public record AboutMeResponse( UUID accountId, String username, AccountType accountType, List<HospitalRoleResponse> hospitalRole, Boolean isVerified, String authProvider) {}

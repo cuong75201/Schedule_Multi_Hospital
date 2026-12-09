@@ -13,6 +13,7 @@ interface PatientProfileSectionProps {
 export function PatientProfileSection({ user }: PatientProfileSectionProps) {
   const { refreshUser } = useAuth();
   const { execute, loading } = useCallApi({ showErrorToast: false });
+  const isGoogleAccount = user.authProvider === 'GOOGLE';
 
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -26,9 +27,13 @@ export function PatientProfileSection({ user }: PatientProfileSectionProps) {
 
   const handleUpdateProfile: SubmitEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault();
+    if (isGoogleAccount && email.trim()) {
+      setProfileNotice({ type: 'error', text: 'Tài khoản đăng nhập bằng Google không thể đổi email.' });
+      return;
+    }
     const payload = {
       ...(phone.trim() ? { phone: phone.replace(/\s+/g, '') } : {}),
-      ...(email.trim() ? { email: email.trim() } : {}),
+      ...(!isGoogleAccount && email.trim() ? { email: email.trim() } : {}),
       ...(gender ? { gender } : {}),
       ...(dateOfBirth ? { dateOfBirth } : {}),
     };
@@ -159,11 +164,17 @@ export function PatientProfileSection({ user }: PatientProfileSectionProps) {
                 <span className="font-label text-label-md text-on-surface">Email mới</span>
                 <input
                   type="email"
+                  disabled={isGoogleAccount}
                   value={email}
                   onChange={(e) => setEmail(e.currentTarget.value)}
-                  placeholder="email@carepath.vn"
-                  className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
+                  placeholder={isGoogleAccount ? 'Cố định theo tài khoản Google' : 'email@carepath.vn'}
+                  className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none disabled:bg-surface-container-low disabled:text-on-surface-variant disabled:cursor-not-allowed"
                 />
+                {isGoogleAccount && (
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Tài khoản đăng nhập bằng Google không thể đổi email.
+                  </span>
+                )}
               </label>
 
               <div className="flex flex-col gap-1">

@@ -53,8 +53,9 @@ public class AccountController {
     public ApiResponse<UserAccount> updateUserAccount(@Valid @RequestBody PatientInfoRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         UUID accountId = CurrentUser.requireUserAccountId(jwt);
+        boolean isGoogleAuth = "GOOGLE".equals(jwt.getClaimAsString("authProvider"));
         UserAccount result = patientAccountService.updateUserAccount(
-                request.getPhone(), request.getEmail(), request.getGender(), request.getDateOfBirth(), accountId);
+                request.getPhone(), request.getEmail(), request.getGender(), request.getDateOfBirth(), accountId, isGoogleAuth);
         return ApiResponse.<UserAccount>builder().result(result).build();
     }
 

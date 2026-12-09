@@ -1,6 +1,7 @@
 package com.carepath.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +27,8 @@ public interface QueueEntryRepository extends JpaRepository<QueueEntryEntity, UU
     Optional<QueueEntryScope> findScopeById(@Param("id") UUID id);
 
     Optional<QueueEntryEntity> findByAppointment_Id(UUID appointmentId);
+
+    List<QueueEntryEntity> findAllByAppointment_IdIn(Collection<UUID> appointmentIds);
 
     List<QueueEntryEntity> findAllByHospital_IdAndQueueDateAndStatus(
             UUID hospitalId, LocalDate queueDate, QueueStatus status);

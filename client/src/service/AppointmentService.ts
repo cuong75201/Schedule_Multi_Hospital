@@ -1,5 +1,10 @@
 import { api } from '@/libs/api';
-import type { Appointment, CheckIn } from '@/response/AppointmentResponse';
+import type {
+  Appointment,
+  AppointmentStatus,
+  CheckIn,
+  HospitalDispatchItem,
+} from '@/response/AppointmentResponse';
 
 export const getMyAppointments = (signal?: AbortSignal) =>
   api.get<Appointment[]>('/appointments', { signal });
@@ -28,5 +33,85 @@ export const rescheduleMyAppointment = (appointmentId: string, newWindowId: stri
   api.post<Appointment, { newWindowId: string }>(
     `/appointments/${encodeURIComponent(appointmentId)}/reschedule`,
     { newWindowId },
+    { signal },
+  );
+
+export const getHospitalAppointments = (hospitalId: string, signal?: AbortSignal) =>
+  api.get<HospitalDispatchItem[]>(`/hospitals/${encodeURIComponent(hospitalId)}/appointments`, { signal });
+
+export const staffCheckInAppointment = (hospitalId: string, appointmentId: string, note?: string, signal?: AbortSignal) =>
+  api.post<CheckIn, { note?: string }>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/appointments/${encodeURIComponent(appointmentId)}/check-in`,
+    note ? { note } : undefined,
+    { signal },
+  );
+
+export type LateArrivalAction = 'KEEP' | 'MOVE_TO_END' | 'CANCEL';
+
+export const handleLateArrival = (
+  hospitalId: string,
+  appointmentId: string,
+  action: LateArrivalAction,
+  signal?: AbortSignal,
+) =>
+  api.post<void, { action: LateArrivalAction }>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/appointments/${encodeURIComponent(appointmentId)}/late-arrival`,
+    { action },
+    { signal },
+  );
+
+export const transitionAppointmentStatus = (
+  hospitalId: string,
+  appointmentId: string,
+  toStatus: AppointmentStatus,
+  note?: string,
+  signal?: AbortSignal,
+) =>
+  api.patch<Appointment, { toStatus: AppointmentStatus; note?: string }>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/appointments/${encodeURIComponent(appointmentId)}/status`,
+    { toStatus, note },
+    { signal },
+  );
+
+export type QueueEntryResult = {
+  id: string;
+  appointmentId: string;
+  hospitalId: string;
+  queueDate: string;
+  queuePosition: number | null;
+  status: string;
+};
+
+export const callNextQueue = (hospitalId: string, queueDate: string, signal?: AbortSignal) =>
+  api.post<QueueEntryResult, { queueDate: string }>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/queue/call-next`,
+    { queueDate },
+    { signal },
+  );
+
+export const callQueueByPosition = (hospitalId: string, queueDate: string, position: number, signal?: AbortSignal) =>
+  api.post<unknown, { queueDate: string; position: number }>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/queue/call-by-position`,
+    { queueDate, position },
+    { signal },
+  );
+
+export const completeQueueEntry = (hospitalId: string, queueEntryId: string, signal?: AbortSignal) =>
+  api.post<unknown, undefined>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/queue/${encodeURIComponent(queueEntryId)}/complete`,
+    undefined,
+    { signal },
+  );
+
+export const setAppointmentPriority = (
+  hospitalId: string,
+  appointmentId: string,
+  priority: boolean,
+  reason?: string,
+  signal?: AbortSignal,
+) =>
+  api.patch<void, { priority: boolean; reason?: string }>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/appointments/${encodeURIComponent(appointmentId)}/priority`,
+    { priority, reason },
     { signal },
   );

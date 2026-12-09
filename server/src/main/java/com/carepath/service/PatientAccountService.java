@@ -101,6 +101,12 @@ public class PatientAccountService implements IPatientAccountService {
     @Transactional
     public UserAccount updateUserAccount(String phone, String email, String gender, LocalDate dateOfBirth,
             UUID accountId) {
+        return updateUserAccount(phone, email, gender, dateOfBirth, accountId, false);
+    }
+
+    @Transactional
+    public UserAccount updateUserAccount(String phone, String email, String gender, LocalDate dateOfBirth,
+            UUID accountId, boolean isGoogleAuth) {
         var account = userRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         var patient = account.getPatient();
@@ -111,6 +117,9 @@ public class PatientAccountService implements IPatientAccountService {
         if (email != null) {
             String updatedEmail = email.strip();
             if (!Objects.equals(patient.getEmail(), updatedEmail)) {
+                if (isGoogleAuth) {
+                    throw new AppException(ErrorCode.GOOGLE_EMAIL_CHANGE_NOT_ALLOWED);
+                }
                 patient.setEmail(updatedEmail);
                 account.setVerified(false);
                 account.setVerifiedAt(null);

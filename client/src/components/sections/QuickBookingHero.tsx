@@ -1,5 +1,5 @@
 import { CalendarCheck, CalendarClock, CalendarPlus, History, ScanQrCode, ShieldCheck } from 'lucide-react';
-import { useState, type SubmitEventHandler } from 'react';
+import { useEffect, useState, type SubmitEventHandler } from 'react';
 import { useNavigate } from 'react-router';
 import receptionImage from '@/assets/pexels-hospital-reception.jpg';
 import { QuickBookingEmptyState } from '@/components/fallback/QuickBookingEmptyState';
@@ -96,6 +96,7 @@ export function QuickBookingHero({
   const { showToast } = useToast();
   const [selectedSlotKey, setSelectedSlotKey] = useState<string | null>(null);
   const [bookingMessage, setBookingMessage] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [previousSelection, setPreviousSelection] = useState({
     selectedHospital,
     serviceId: service?.id,
@@ -112,18 +113,31 @@ export function QuickBookingHero({
     setBookingMessage('');
   }
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const isSlotPast = (slot: TimeSlotGroup) =>
+    slot.windows.every((win) => {
+      const startMs = Date.parse(win.startTime.split('[')[0]);
+      return !Number.isNaN(startMs) && startMs <= nowMs;
+    });
+
   const canLoadWindows = !!(selectedHospital && service && bookingDate);
   const timeSlots = groupWindowsByTime(windows, service?.hospital.timezone);
-  const activeSlot =
+  const candidateSlot =
     timeSlots.find((slot) => slot.key === selectedSlotKey) ??
     (selectedDoctorId
       ? timeSlots.find((slot) => slot.windows.some((win) => win.doctorId === selectedDoctorId))
       : undefined);
+  const activeSlot = candidateSlot && !isSlotPast(candidateSlot) ? candidateSlot : undefined;
 
   const assignedDoctorWindows = activeSlot
     ? activeSlot.windows.filter((win): win is ReceptionWindow & { doctorId: string } => win.doctorId !== null)
     : [];
-  const hasUnassignedWindow = activeSlot ? activeSlot.windows.some((win) => win.doctorId === null) : false;
+  const unassignedWindow = activeSlot ? activeSlot.windows.find((win) => win.doctorId === null) : undefined;
+  const hasUnassignedWindow = !!unassignedWindow;
   const showDoctorPicker = !!activeSlot && (!!service?.requiresDoctorSelection || assignedDoctorWindows.length > 0);
 
   const effectiveDoctorId =
@@ -333,18 +347,40 @@ export function QuickBookingHero({
                   ) : (
                     <div className="grid grid-cols-2 gap-gutter-sm">
                       {timeSlots.map((slot) => {
+                        const isPast = isSlotPast(slot);
                         const isSelected = activeSlot?.key === slot.key;
+                        const assignedCount = slot.windows.filter((win) => win.doctorId !== null).length;
+                        const hasUnassigned = slot.windows.some((win) => win.doctorId === null);
+                        const slotDoctorNote = isPast
+                          ? 'Đã qua giờ'
+                          : assignedCount > 0 && hasUnassigned
+                            ? 'Có chọn BS & theo khoa'
+                            : assignedCount > 1
+                              ? `${assignedCount} bác sĩ`
+                              : assignedCount === 1
+                                ? 'Có bác sĩ chỉ định'
+                                : 'Phân bổ theo khoa';
                         return (
                           <button
                             key={slot.key}
                             type="button"
+                            disabled={isPast}
                             onClick={() => selectSlot(slot)}
                             aria-pressed={isSelected}
-                            className={`window-slot flex flex-col items-start p-3 rounded-md border text-left transition-colors duration-state-change ${isSelected ? 'bg-primary-soft text-on-primary-soft border-primary' : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container'}`}
+                            className={`window-slot flex flex-col items-start p-3 rounded-md border text-left transition-colors duration-state-change ${
+                              isPast
+                                ? 'cursor-not-allowed bg-surface-container text-on-surface-variant border-outline-variant opacity-55'
+                                : isSelected
+                                  ? 'bg-primary-soft text-on-primary-soft border-primary cursor-pointer'
+                                  : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container cursor-pointer'
+                            }`}
                           >
                             <span className="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">{slot.label}</span>
-                            <span className={`font-body text-body-sm ${isSelected ? '' : 'text-on-surface-variant'}`} data-design-text-token="body-sm">
+                            <span className={`font-body text-body-sm ${isSelected || isPast ? '' : 'text-on-surface-variant'}`} data-design-text-token="body-sm">
                               Sức chứa: {slot.totalCapacity} chỗ
+                            </span>
+                            <span className={`font-label text-label-sm ${isPast ? 'text-on-surface-variant' : isSelected ? 'text-on-primary-soft' : 'text-primary'}`}>
+                              {slotDoctorNote}
                             </span>
                           </button>
                         );
@@ -375,8 +411,13 @@ export function QuickBookingHero({
                         assignedDoctorWindows.length === 0
                           ? [{ value: '', label: 'Phân bổ theo khoa (khung này chưa gắn bác sĩ riêng)' }]
                           : [
-                              ...(hasUnassignedWindow
-                                ? [{ value: '', label: 'Bất kỳ bác sĩ nào phù hợp (theo khoa)' }]
+                              ...(hasUnassignedWindow && unassignedWindow
+                                ? [
+                                    {
+                                      value: '',
+                                      label: `Bất kỳ bác sĩ nào phù hợp (theo khoa) · Sức chứa: ${unassignedWindow.capacity} chỗ`,
+                                    },
+                                  ]
                                 : []),
                               ...assignedDoctorWindows.map((win) => ({
                                 value: win.doctorId,
