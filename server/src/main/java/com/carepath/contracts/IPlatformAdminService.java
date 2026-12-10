@@ -3,16 +3,13 @@ package com.carepath.contracts;
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import lombok.Builder;
 
 /**
  * IPlatformAdminService: Quản lý tài khoản quản trị viên nền tảng (Super Admin)
- * và quyền giám sát tổng thể ví, phí, công nợ của toàn bộ các bệnh viện trên hệ
- * thống.
- *
- * Các bảng liên quan: - Bảng chính: PlatformAdmin (*) - Bảng tham chiếu & cấu
- * hình: FeeTierConfig, DebtAlertConfig, HospitalWallet, MonthlyInvoice
+ * và giám sát bệnh viện, ví đối soát của toàn hệ thống.
  */
 public interface IPlatformAdminService {
 
@@ -20,32 +17,37 @@ public interface IPlatformAdminService {
      * Tạo mới tài khoản quản trị viên nền tảng (Super Admin).
      *
      * @param username
-     * @param passwordHash
+     * @param password mật khẩu thô, service sẽ mã hóa BCrypt
      * @param fullName
      * @param email
      * @return PlatformAdmin
      */
     PlatformAdmin createAdmin(
             String username,
-            String passwordHash,
+            String password,
             String fullName,
             String email // Có thể null
     );
 
-    /**
-     * Xem danh sách toàn bộ ví của tất cả bệnh viện trên hệ thống.
-     *
-     * @return List<HospitalWallet>
-     */
+    /** Danh sách bệnh viện kèm số dư ví. */
+    List<HospitalSummary> listHospitals();
+
+    /** Ví của tất cả bệnh viện trên hệ thống. */
     List<HospitalWallet> viewAllWallets();
 
-    /**
-     * Xem danh sách toàn bộ hóa đơn phí tháng / công nợ của tất cả bệnh viện
-     * trên hệ thống
-     *
-     * @return List<MonthlyInvoice>
-     */
-    List<MonthlyInvoice> viewAllDebts();
+    List<AdminAccount> listAdmins();
+
+    /** status: ACTIVE | SUSPENDED. Không được tự khóa tài khoản của chính mình. */
+    AdminAccount setAdminStatus(UUID adminId, String status, UUID actorId);
+
+    /** Tìm tài khoản người dùng (bệnh nhân/nhân sự) theo tên đăng nhập, họ tên, email, điện thoại. */
+    UserPage listUsers(String query, int page, int size);
+
+    /** status: ACTIVE | SUSPENDED. */
+    UserRow setUserStatus(UUID accountId, String status);
+
+    /** Số liệu tổng quan: bệnh viện, doanh thu online/quầy, tổng số dư ví. */
+    PlatformStats getStats();
 
     @Builder
     record PlatformAdmin(
@@ -57,38 +59,28 @@ public interface IPlatformAdminService {
             ZonedDateTime createdAt
             ) {}
 
+    record AdminAccount(String id, String username, String fullName, String email, String status,
+            ZonedDateTime createdAt) {}
+
+    record UserRow(String id, String username, String fullName, String email, String phone, String status,
+            boolean verified, ZonedDateTime createdAt) {}
+
+    record UserPage(List<UserRow> items, int page, int size, long totalElements, int totalPages) {}
+
+    record HospitalSummary(String id, String code, String name, String status, BigDecimal walletBalance,
+            ZonedDateTime createdAt) {}
+
     record HospitalWallet(
             String id,
             String hospitalId,
+            String hospitalCode,
+            String hospitalName,
             BigDecimal balance,
             String currency,
             String status, // ACTIVE | WITHDRAW_LOCKED | CLOSED
-            int version,
-            ZonedDateTime createdAt,
             ZonedDateTime updatedAt
             ) {}
 
-    record MonthlyInvoice(
-            String id,
-            String hospitalId,
-            int periodYear,
-            int periodMonth,
-            BigDecimal onlineRevenue,
-            BigDecimal counterRevenue,
-            BigDecimal totalRevenue,
-            BigDecimal feeRatePct,
-            String feeTierCode,
-            String feeTierConfigId,
-            BigDecimal feeAmount,
-            String status, // DRAFT | ISSUED | PAID | OVERDUE | VOID
-            ZonedDateTime dueDate,
-            ZonedDateTime paidAt,
-            boolean paidFromWallet,
-            String walletTransactionId,
-            BigDecimal debtAmount,
-            String generatedByType,
-            String generatedById,
-            ZonedDateTime createdAt,
-            ZonedDateTime updatedAt
-    ) {}
+    record PlatformStats(long totalHospitals, long activeHospitals, long suspendedHospitals,
+            BigDecimal onlineRevenue, BigDecimal counterRevenue, BigDecimal totalWalletBalance) {}
 }

@@ -6,7 +6,7 @@ CarePath là dự án xây dựng nền tảng kết nối bệnh nhân với nh
 
 - **Bệnh nhân:** tra cứu thông tin, đăng ký nhiều lịch tại các bệnh viện khác nhau, quản lý lịch hẹn, nhận thông báo và lựa chọn thanh toán online hoặc tại quầy theo chính sách bệnh viện.
 - **Bệnh viện:** công bố cơ sở, chuyên khoa, dịch vụ, bác sĩ và các khung tiếp nhận; cấu hình sức chứa, chính sách đặt/đổi/hủy lịch; xác nhận bệnh nhân đã đến bằng check-in và xử lý các trường hợp phát sinh.
-- **Quản trị nền tảng:** quản lý các bệnh viện tham gia, theo dõi giao dịch và tính phí sử dụng nền tảng theo kỳ tháng. Thanh toán online được định hướng chuyển trực tiếp cho bệnh viện; nền tảng không giữ tiền của bệnh nhân.
+- **Quản trị nền tảng:** quản lý các bệnh viện tham gia, theo dõi giao dịch và tính phí sử dụng nền tảng theo kỳ tháng. Thanh toán online do nền tảng giữ và cộng vào ví từng bệnh viện; bệnh viện tạo yêu cầu rút tiền để Super Admin duyệt. Tiền mặt thu tại quầy không đi qua ví.
 
 Một khung tiếp nhận có thể nhận **nhiều bệnh nhân** theo sức chứa do bệnh viện cấu hình. Giờ đăng ký là **thời gian tiếp nhận dự kiến**, không phải cam kết bác sĩ sẽ bắt đầu khám đúng giờ. Việc ưu tiên, xếp hàng sau check-in và các quyết định chuyên môn thuộc bệnh viện.
 

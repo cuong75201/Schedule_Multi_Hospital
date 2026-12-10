@@ -11,6 +11,7 @@ import {
   rescheduleMyAppointment,
   selfCheckInAppointment,
 } from '@/service/AppointmentService';
+import { AppointmentPayment } from './AppointmentPayment';
 import { getReceptionWindows } from '@/service/ReceptionWindowService';
 
 type StatusFilter = 'ALL' | 'BOOKED' | 'WAITING' | 'COMPLETED' | 'CANCELLED';
@@ -314,6 +315,12 @@ export function MyAppointmentsSection({
                         </span>
                       )}
                     </div>
+
+                    <AppointmentPayment
+                      appointmentId={appointment.id}
+                      payable={['BOOKED', 'CHECKED_IN', 'WAITING', 'IN_PROGRESS'].includes(appointment.status)}
+                      hasPrice={!!service?.price}
+                    />
 
                     {appointment.cancelReason && (
                       <p className="font-body text-body-sm text-on-surface-variant">

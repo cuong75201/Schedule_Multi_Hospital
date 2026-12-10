@@ -1,6 +1,6 @@
 # API CarePath
 
-Tài liệu liệt kê **43 endpoint nghiệp vụ đang có trong backend**. Các ID trong URL là UUID. Thay ID, ngày giờ và dữ liệu minh họa bằng dữ liệu thực tế khi gọi.
+Tài liệu liệt kê **các endpoint nghiệp vụ đang có trong backend** (đã gồm nhóm thanh toán và quản trị nền tảng ở cuối tài liệu). Các ID trong URL là UUID. Thay ID, ngày giờ và dữ liệu minh họa bằng dữ liệu thực tế khi gọi.
 
 - Khi chạy backend local: [Swagger UI](http://localhost:8080/swagger-ui/index.html) · [OpenAPI JSON](http://localhost:8080/v3/api-docs).
 
@@ -167,3 +167,74 @@ Các ví dụ dưới đây là dữ liệu **bên trong `result`**. Chuỗi `<u
 ```
 
 **Chưa có endpoint riêng** cho check-in kiosk, duyệt lịch bởi bác sĩ, xem danh sách hàng đợi, gọi lại lượt đã `SKIPPED` hoặc tự động đánh dấu `NO_SHOW`.
+
+## Thanh toán và ví đối soát
+
+Nền tảng giữ tiền thanh toán online và cộng vào ví của bệnh viện; bệnh viện rút tiền qua yêu cầu rút tiền do Super Admin duyệt. Tiền mặt thu tại quầy không đi qua ví. Số tiền thanh toán luôn lấy từ giá dịch vụ ở server, client không gửi số tiền.
+
+| API và method | Mô tả chi tiết | Request (ví dụ) | Response |
+| --- | --- | --- | --- |
+| `POST /api/appointments/{appointmentId}/payments/online` | Bệnh nhân (chủ lịch) tạo thanh toán online `PENDING`. Lỗi `409` nếu lịch đã hủy/vắng mặt, không có giá hoặc đã có thanh toán `PENDING`/`SUCCESS`. | Chỉ gửi JWT, không có body. | `201`: `{"payment":{...},"payUrl":"/payment/mock-gateway?paymentId=<uuid>"}`. |
+| `GET /api/appointments/{appointmentId}/payment` | Thanh toán mới nhất của lịch hẹn, hoặc `result: null` nếu chưa có. | Chỉ gửi JWT. | `200`: Payment hoặc `null`. |
+| `POST /api/payments/{paymentId}/mock-confirm` | Cổng giả lập: chủ thanh toán xác nhận thành công/thất bại. Chỉ hoạt động khi `PAYMENT_MOCK_ENABLED=true`, nếu không trả `404` (`1048`). | `{"success":true}` | `200`: Payment (`SUCCESS` hoặc `FAILED`). Thành công thì cộng ví và ghi `CREDIT_PAYMENT`. |
+| `POST /api/payments/webhook` | Webhook cổng thanh toán, **không cần JWT** nhưng bắt buộc header `X-Signature` = HMAC-SHA256 (hex) của raw body với `PAYMENT_WEBHOOK_SECRET`. Sự kiện trùng `eventId` bị bỏ qua. | `{"eventId":"evt-1","gatewayTxnId":"MOCK-...","status":"SUCCESS"}` | `204`. `401` (`1047`): chữ ký sai hoặc chưa cấu hình secret. |
+| `POST /api/hospitals/{hospitalId}/appointments/{appointmentId}/counter-payment` | Staff/Admin bệnh viện ghi nhận thu tiền mặt tại quầy, chỉ sau check-in. Không sinh giao dịch ví. | Chỉ gửi JWT. | `201`: Payment (`channel=COUNTER`, `status=SUCCESS`). `409`: chưa check-in hoặc đã thanh toán. |
+
+Hủy lịch (bệnh nhân hoặc bệnh viện) đã thanh toán online sẽ tự chuyển payment sang `REFUNDED` và ghi giao dịch ví `REFUND` (số âm). Đổi khung giờ chưa xử lý thanh toán.
+
+`GET /api/hospitals/{hospitalId}/appointments` trả thêm `paymentStatus` và `price` cho mỗi lịch.
+
+## Quản trị nền tảng (`SUPERADMIN`)
+
+Toàn bộ `/api/admin/**` yêu cầu JWT của `SUPERADMIN` (đăng nhập qua `POST /api/auth/login-admin`).
+
+| API và method | Mô tả chi tiết | Response |
+| --- | --- | --- |
+| `GET /api/admin/stats` | Tổng quan: số bệnh viện (hoạt động/tạm khóa), doanh thu online, doanh thu quầy, tổng số dư ví. | `200`: `{"totalHospitals":6,"activeHospitals":6,"suspendedHospitals":0,"onlineRevenue":200000,"counterRevenue":150000,"totalWalletBalance":200000}` |
+| `GET /api/admin/hospitals` | Danh sách bệnh viện kèm số dư ví. | `200`: danh sách `{id,code,name,status,walletBalance,createdAt}`. |
+| `GET /api/admin/wallets` | Ví của mọi bệnh viện (ví tạo khi có thanh toán online đầu tiên). | `200`: danh sách `{id,hospitalId,hospitalCode,hospitalName,balance,currency,status,updatedAt}`. |
+| `GET /api/admin/wallets/{hospitalId}/transactions` | Giao dịch ví. Query tùy chọn: `type` (`CREDIT_PAYMENT`, `REFUND`, ...), `from`, `to` (ISO date-time). | `200`: danh sách `{id,type,amount,balanceBefore,balanceAfter,refType,refId,description,createdAt}`. |
+
+Quản lý tài khoản, bậc phí, hóa đơn, rút tiền và thanh toán xem các bảng dưới. Tạo và khóa/mở bệnh viện dùng `POST /api/hospitals` và `PATCH /api/hospitals/{id}` (`status`: `ACTIVE`/`SUSPENDED`) đã có ở trên. Giao diện: `/platform-admin/login`, `/platform-admin`.
+
+### Quản lý tài khoản (Super Admin)
+
+| API và method | Mô tả chi tiết | Request / Response |
+| --- | --- | --- |
+| `GET /api/admin/admins` | Danh sách tài khoản Super Admin. | `200`: `{id,username,fullName,email,status,createdAt}`. |
+| `POST /api/admin/` | Tạo Super Admin (đã mô tả ở phần Tài khoản). | |
+| `PATCH /api/admin/admins/{id}/status` | Khóa/mở khóa Super Admin. Không được tự khóa chính mình (`1058`). | `{"status":"ACTIVE"}` hoặc `"SUSPENDED"`. |
+| `GET /api/admin/users?q=&page=&size=` | Tìm tài khoản người dùng theo tên đăng nhập, họ tên, email, điện thoại. | `200`: `{items,page,size,totalElements,totalPages}`; mỗi item `{id,username,fullName,email,phone,status,verified,createdAt}`. |
+| `PATCH /api/admin/users/{id}/status` | Khóa/mở khóa tài khoản người dùng; tài khoản bị khóa không đăng nhập được. | `{"status":"SUSPENDED"}` |
+| `/api/hospitals/{hospitalId}/staff/**` | Quản lý Admin/Staff của từng bệnh viện (Super Admin được phép). | Xem phần nhân sự bệnh viện. |
+
+### Cấu hình phí và hóa đơn tháng (Super Admin)
+
+Phí tháng = tổng doanh thu tháng (thanh toán online + tại quầy thành công, không tính đã hoàn tiền) × tỷ lệ của bậc chứa doanh thu đó. Bảng bậc phí áp dụng chung cho mọi bệnh viện.
+
+| API và method | Mô tả chi tiết | Request / Response |
+| --- | --- | --- |
+| `GET /api/admin/fee-tiers` | Các bậc phí đang hiệu lực. | `200`: `[{code,minRevenue,maxRevenue,feeRatePct,status,effectiveFrom}]`. |
+| `PUT /api/admin/fee-tiers` | Thay toàn bộ bảng bậc: bậc đầu từ 0, các bậc nối tiếp không hở/chồng, bậc cuối `maxRevenue: null`, tỷ lệ 0–100. Bậc cũ chuyển `INACTIVE` (giữ lịch sử). Sai quy tắc trả `1052`. | `{"tiers":[{"minRevenue":0,"maxRevenue":1000000,"feeRatePct":5},{"minRevenue":1000000,"maxRevenue":null,"feeRatePct":3}]}` |
+| `GET /api/admin/invoices?hospitalId=` | Danh sách hóa đơn tháng. | `200`: `[{id,hospitalName,periodYear,periodMonth,onlineRevenue,counterRevenue,totalRevenue,feeRatePct,feeAmount,status,dueDate,paidFromWallet,debtAmount}]`. |
+| `POST /api/admin/invoices` | Tạo hóa đơn cho một bệnh viện và tháng (không quá tháng hiện tại). Phí 0 thì `PAID` ngay, ngược lại `ISSUED` với `debtAmount` = phí, hạn thanh toán 10 ngày sau cuối tháng. Chưa cấu hình bậc phí: `1050`; đã có hóa đơn: `1051`. | `{"hospitalId":"<uuid>","year":2026,"month":11}` |
+| `POST /api/admin/invoices/{id}/pay-from-wallet` | Trừ phí từ ví bệnh viện. Ví không đủ: `1049`, hóa đơn giữ nguyên (ghi nợ). | |
+| `POST /api/admin/invoices/{id}/mark-overdue` | Đánh dấu quá hạn khi `ISSUED` và đã qua hạn (`1057` nếu chưa). | |
+
+### Ví, rút tiền và hóa đơn của bệnh viện
+
+Các API dưới `/api/hospitals/{hospitalId}` yêu cầu Admin của bệnh viện đó (hoặc Super Admin, trừ tạo yêu cầu rút tiền).
+
+| API và method | Mô tả chi tiết | Request / Response |
+| --- | --- | --- |
+| `GET /api/hospitals/{hospitalId}/wallet` | Số dư và trạng thái ví. | `200`: `{balance,currency,status}`. |
+| `GET /api/hospitals/{hospitalId}/wallet/transactions?type=&from=&to=` | Lịch sử biến động ví: `CREDIT_PAYMENT`, `REFUND`, `WITHDRAWAL`, `MONTHLY_FEE`, `ADJUSTMENT`. | `200`: giao dịch kèm `balanceBefore`, `balanceAfter`. |
+| `POST /api/hospitals/{hospitalId}/withdrawals` | **Chỉ Admin bệnh viện.** Tạo yêu cầu rút tiền; số tiền bị giữ khỏi ví ngay. Vượt số dư: `1049`; ví bị khóa rút: `1055`. | `{"amount":100000,"bankName":"VCB","bankAccountNo":"001","accountHolder":"BV A"}` |
+| `GET /api/hospitals/{hospitalId}/withdrawals` | Các yêu cầu rút tiền của bệnh viện. | |
+| `GET /api/hospitals/{hospitalId}/invoices` | Hóa đơn phí của bệnh viện. | |
+| `GET /api/admin/withdrawals?status=` | (Super Admin) Mọi yêu cầu rút tiền; `status`: `PENDING`, `APPROVED`, `REJECTED`, `PAID`. | |
+| `POST /api/admin/withdrawals/{id}/approve` | Duyệt yêu cầu `PENDING` → `APPROVED`. | |
+| `POST /api/admin/withdrawals/{id}/reject` | Từ chối `PENDING`/`APPROVED`, hoàn tiền về ví (giao dịch `ADJUSTMENT`). | `{"reason":"Sai số tài khoản"}` |
+| `POST /api/admin/withdrawals/{id}/mark-paid` | Đánh dấu đã chuyển khoản (`APPROVED` → `PAID`). Trạng thái không hợp lệ: `1054`. | |
+| `PATCH /api/admin/wallets/{hospitalId}/status` | Khóa/mở rút tiền của ví: `WITHDRAW_LOCKED` hoặc `ACTIVE`. | `{"status":"WITHDRAW_LOCKED"}` |
+| `GET /api/admin/payments?hospitalId=&channel=&status=&page=&size=` | (Super Admin) Danh sách thanh toán của bệnh nhân, mới nhất trước. | `200`: `{items:[{bookingCode,hospitalName,patientName,channel,status,amount,paidAt}],page,size,totalElements,totalPages}`. |

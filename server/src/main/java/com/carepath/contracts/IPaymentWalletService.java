@@ -1,92 +1,52 @@
 package com.carepath.contracts;
 
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.UUID;
 
 /**
- * 
- * IPaymentWalletService
- * Tables: Payment, PaymentWebhookEvent, HospitalWallet, WalletTransaction
- * 
- * NOTES:  <br>
- * - lúc người dùng đặt lịch xong thì sẽ có nút là thanh toán online nếu mà bấm
- * nút đó thì sẽ gọi createOnlinePayment
- * nếu không thì lúc mà người dùng đến quầy để checkin xong thì hệ thống sẽ
- * gọi createCounterPayment để ghi nhận là bệnh nhân đã thanh toán tiền mặt tại
- * quầy
- * nếu bệnh nhân không đến thì không gọi CreateCounterPayment
+ * Thanh toán và ví đối soát của bệnh viện. Ví chỉ ghi sổ: tiền online chuyển thẳng cho bệnh viện,
+ * nền tảng không giữ tiền (không có rút tiền).
  */
 public interface IPaymentWalletService {
 
-    public record Payment(
-            String id, String satus, String channel, String method, String patientId, String appointmentId,
-            double amount, String gatewayTxnId, ZonedDateTime paidAt) {
+    record Payment(String id, String status, String channel, String method, String hospitalId,
+            String patientId, String appointmentId, BigDecimal amount, String gatewayTxnId,
+            ZonedDateTime paidAt) {
     }
+
+    record OnlinePaymentIntent(Payment payment, String payUrl) {
+    }
+
+    record WalletTransaction(String id, String hospitalId, String type, BigDecimal amount,
+            BigDecimal balanceBefore, BigDecimal balanceAfter, String refType, String refId,
+            String description, ZonedDateTime createdAt) {
+    }
+
+    /** Bệnh nhân (chủ lịch) bấm "Thanh toán online": tạo Payment PENDING, số tiền lấy từ giá dịch vụ. */
+    OnlinePaymentIntent createOnlinePayment(String appointmentId, UUID accountId);
+
+    /** Staff ghi nhận thu tiền mặt tại quầy sau check-in. Không sinh giao dịch ví. */
+    Payment createCounterPayment(UUID hospitalId, String appointmentId, UUID staffId);
+
+    /** Trả về thanh toán mới nhất của lịch hẹn (của bệnh nhân), hoặc null nếu chưa có. */
+    Payment getPaymentForAccount(String appointmentId, UUID accountId);
+
+    /** Webhook thật: kiểm tra chữ ký HMAC rồi xử lý. */
+    void handleGatewayWebhook(String signature, String rawBody);
+
+    /** Mock gateway: chủ thanh toán xác nhận thành công/thất bại (chỉ khi bật app.payment.mock-enabled). */
+    Payment confirmMockPayment(String paymentId, UUID accountId, boolean success);
 
     /**
-     * Tạo bản ghi thanh toán PENDING khi bệnh nhân bấm "Thanh toán online" — trước
-     * khi cổng thanh toán xác nhận. Đây là bước khởi tạo, chưa phải tiền thật.
-     * 
-     * Tạo Payment với:
-     * channel = ONLINE
-     * method = ONLINE_GATEWAY
-     * status = PENDING
-     * gatewayProvider null
-     * appointmentId, hospitalId, patientId, amount
-     * 
-     * 
-     * @param appointmentId
-     * @param amount
-     * @return
+     * Khi hủy lịch: hoàn tiền các payment online đã SUCCESS (payment=REFUNDED, trừ ví) và hủy các payment còn PENDING
+     * (=FAILED) để cổng thanh toán không thể thu tiền cho lịch đã hủy.
      */
-    Payment createOnlinePayment(String appointmentId, double amount);
+    void settlePaymentsOnCancel(UUID appointmentId);
 
-    /**
-     * Ghi nhận bệnh nhân đã trả tiền mặt tại quầy khi check-in. Đây là bản ghi kế
-     * toán nội bộ để cuối tháng tính doanh thu — tiền không đi qua nền tảng.
-     * 
-     * @param appointmentId
-     * @param staffId
-     * @param amount
-     * @return Payment với: <br>
-     *         status = SUCCESS (vì thu tiền mặt là xong ngay) <br>
-     *         channel = COUNTER <br>
-     *         method = CASH_AT_COUNTER <br>
-     *         paidAt = now() <br>
-     *         collectedById = staffId <br>
-     *         KHÔNG sinh WalletTransaction
-     */
-    Payment createCounterPayment(String appointmentId, String staffId, double amount);
+    /** Khi đổi khung giờ: chuyển payment PENDING/SUCCESS của lịch cũ sang lịch mới (cùng bệnh viện và dịch vụ). */
+    void movePayments(UUID fromAppointmentId, UUID toAppointmentId);
 
-    public record PaymentWebhookEvent(String id, String provider, String eventId, String rawPayload,
-            String status) {
-    }
-
-    PaymentWebhookEvent handleGatewayWebhook(String provider, String eventId, String rawPayload);
-
-    public record WalletTransaction(String id, String hospitalId, String type, double amount, String refType,
-            String refId, ZonedDateTime createdAt) {
-    }
-
-    WalletTransaction creditWallet(String hospitalId, String type, double amount, String refType, String refId);
-
-    public record WithdrawalRequest(String id, String hospitalId, String staffId, double amount, String bankInfo,
-            String status, ZonedDateTime requestedAt, ZonedDateTime approvedAt, ZonedDateTime paidAt) {
-    }
-
-    WithdrawalRequest requestWithdrawal(String hospitalId, String staffId, double amount, String bankInfo);
-
-    WithdrawalRequest approveWithdrawal(String withdrawalId, String platformAdminId);
-
-    public record HospitalWallet(String hospitalId, double balance, String status) {
-    }
-
-    HospitalWallet getWallet(String hospitalId);
-
-    public record WalletTransactionFilter(String type, ZonedDateTime from, ZonedDateTime to) {
-    }
-
-    WalletTransaction[] listTransactions(String hospitalId, WalletTransactionFilter filter);
-
-    HospitalWallet[] getAllWallets(String platformAdminId);
-
+    List<WalletTransaction> listTransactions(UUID hospitalId, String type, ZonedDateTime from, ZonedDateTime to);
 }
