@@ -76,4 +76,7 @@ public interface HospitalStaffRepository extends JpaRepository<HospitalStaffEnti
             @Param("accountStatus") EntityStatus accountStatus);
 
     List<HospitalStaffEntity> findAllByHospital_IdAndRole(UUID hospitalId, StaffRole role);
+
+    List<HospitalStaffEntity> findAllByHospital_IdAndUserAccount_IdIn(UUID hospitalId,
+            java.util.Collection<UUID> userAccountIds);
 }

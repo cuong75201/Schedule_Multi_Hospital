@@ -3,6 +3,7 @@ import "./index.css";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import UserLayout from "./layout/user/UserLayout";
 import AdminLayout from "./layout/admin/AdminLayout";
+import StaffLayout from "./layout/staff/StaffLayout";
 import HospitalAdminPage from "./page/adminPage/HospitalAdminPage";
 import PlatformAdminLayout from "./layout/platform/PlatformAdminLayout";
 import PlatformLoginPage from "./page/platformPage/PlatformLoginPage";
@@ -15,6 +16,7 @@ import PlatformWithdrawalsPage from "./page/platformPage/PlatformWithdrawalsPage
 import PlatformFeeTiersPage from "./page/platformPage/PlatformFeeTiersPage";
 import PlatformInvoicesPage from "./page/platformPage/PlatformInvoicesPage";
 import PlatformHospitalStaffPage from "./page/platformPage/PlatformHospitalStaffPage";
+import HospitalStaffPage from "./page/staffPage/HospitalStaffPage";
 import UserHomePage from "./page/userPage/HomePage";
 import HospitalPage from "./page/userPage/HospitalPage";
 import HospitalPortalPage from "./page/userPage/HospitalPortalPage";
@@ -141,6 +143,28 @@ const router = createBrowserRouter([
       {
         path: "audit",
         element: <HospitalAdminPage section="audit" />,
+      },
+    ],
+  },
+  {
+    path: "/hospital-staff/:hospitalId",
+    Component: StaffLayout,
+    children: [
+      {
+        index: true,
+        element: <HospitalStaffPage section="reception" />,
+      },
+      {
+        path: "schedules",
+        element: <HospitalStaffPage section="schedules" />,
+      },
+      {
+        path: "services",
+        element: <HospitalStaffPage section="services" />,
+      },
+      {
+        path: "policies",
+        element: <HospitalStaffPage section="policies" />,
       },
     ],
   },

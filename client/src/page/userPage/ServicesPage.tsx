@@ -375,7 +375,7 @@ export default function ServicesPage() {
   };
 
   const listPending = catalogLoading && services === null;
-  const hasNoMatches = !listPending && !catalogFailed && filtered && visibleServices.length === 0;
+  const isEmptyDirectory = !listPending && visibleServices.length === 0;
 
   return (
     <main id="top" className="flex-1">
@@ -460,7 +460,7 @@ export default function ServicesPage() {
         aria-label="Danh sách và chi tiết dịch vụ khám"
       >
         <div className="mx-auto grid max-w-[1240px] items-start gap-gutter-lg px-page-margin lg:grid-cols-12">
-          <div className={hasNoMatches ? 'col-span-full' : 'lg:col-span-5'}>
+          <div className={isEmptyDirectory && !selected ? 'col-span-full' : 'lg:col-span-5'}>
             <ServiceDirectoryList
               services={visibleServices}
               selectedId={selectedId}

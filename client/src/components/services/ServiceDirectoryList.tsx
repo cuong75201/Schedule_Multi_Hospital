@@ -57,7 +57,7 @@ export function ServiceDirectoryList({
 
   if (filtered && !failed && services.length === 0) {
     return (
-      <div className="mx-auto flex min-h-64 w-full max-w-2xl flex-col items-center justify-center gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest px-gutter-lg py-gutter-xl text-center">
+      <div className="mx-auto flex min-h-64 w-full max-w-4xl flex-col items-center justify-center gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest px-gutter-lg py-gutter-xl text-center">
         <span
           className="grid size-16 place-items-center rounded-full bg-primary-soft text-primary"
           aria-hidden="true"
@@ -85,8 +85,13 @@ export function ServiceDirectoryList({
 
   if (failed || services.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
-        <SearchX size={28} className="text-on-surface-variant" aria-hidden="true" />
+      <div className="mx-auto flex min-h-64 w-full max-w-4xl flex-col items-center justify-center gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest px-gutter-lg py-gutter-xl text-center">
+        <span
+          className="grid size-16 place-items-center rounded-full bg-surface-container-low text-on-surface-variant"
+          aria-hidden="true"
+        >
+          <SearchX size={36} strokeWidth={1.75} />
+        </span>
         <p role="status" className="font-headline text-title-md">
           {failed ? 'Không tải được danh sách dịch vụ' : 'Chưa có dịch vụ để hiển thị'}
         </p>

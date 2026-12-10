@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carepath.contracts.IPaymentWalletService;
 import com.carepath.entities.AppointmentEntity;
 import com.carepath.entities.AppointmentStatusHistoryEntity;
 import com.carepath.entities.HospitalPolicyEntity;
@@ -30,6 +31,7 @@ public class AutoNoShowScheduler {
     private final AppointmentRepository appointmentRepository;
     private final HospitalPolicyRepository policyRepository;
     private final AppointmentStatusHistoryRepository historyRepository;
+    private final IPaymentWalletService paymentWalletService;
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     @Transactional
@@ -75,6 +77,7 @@ public class AutoNoShowScheduler {
         }
 
         appointment.setStatus(AppointmentStatus.NO_SHOW);
+        paymentWalletService.releaseOnlinePaymentsToHospitalWallet(appointment.getId());
         historyRepository.save(AppointmentStatusHistoryEntity.builder()
                 .appointment(appointment)
                 .fromStatus(AppointmentStatus.BOOKED)

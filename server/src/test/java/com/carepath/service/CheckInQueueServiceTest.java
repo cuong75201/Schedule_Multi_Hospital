@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.carepath.configuration.HospitalAccess;
+import com.carepath.contracts.IPaymentWalletService;
 import com.carepath.entities.AppointmentEntity;
 import com.carepath.entities.AppointmentStatusHistoryEntity;
 import com.carepath.entities.CheckInEntity;
@@ -59,9 +60,10 @@ class CheckInQueueServiceTest {
     private final QueueEntryRepository queue = mock(QueueEntryRepository.class);
     private final HospitalRepository hospitals = mock(HospitalRepository.class);
     private final HospitalAccess hospitalAccess = mock(HospitalAccess.class);
+    private final IPaymentWalletService paymentWalletService = mock(IPaymentWalletService.class);
     private final CheckInQueueService service = new CheckInQueueService(
             appointments, history, policies, staff, accounts, checkIns, queue, hospitals, hospitalAccess,
-            mock(CapacityCounterRepository.class));
+            mock(CapacityCounterRepository.class), paymentWalletService);
 
     private final HospitalEntity hospital = HospitalEntity.builder().id(UUID.randomUUID()).build();
     private final ServiceEntity specialty = ServiceEntity.builder().id(UUID.randomUUID()).build();

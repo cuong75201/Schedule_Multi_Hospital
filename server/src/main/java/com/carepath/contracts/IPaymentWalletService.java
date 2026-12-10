@@ -62,5 +62,11 @@ public interface IPaymentWalletService {
     /** Khi đổi khung giờ: chuyển payment PENDING/SUCCESS của lịch cũ sang lịch mới (cùng bệnh viện và dịch vụ). */
     void movePayments(UUID fromAppointmentId, UUID toAppointmentId);
 
+    /**
+     * Giải ngân các khoản thanh toán online đã SUCCESS của lịch hẹn vào ví bệnh viện
+     * (chỉ thực hiện khi bệnh nhân đã check-in hoặc bị đánh dấu vắng mặt, và đảm bảo idempotent).
+     */
+    void releaseOnlinePaymentsToHospitalWallet(UUID appointmentId);
+
     List<WalletTransaction> listTransactions(UUID hospitalId, String type, ZonedDateTime from, ZonedDateTime to);
 }

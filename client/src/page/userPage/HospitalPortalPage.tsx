@@ -58,11 +58,23 @@ export default function HospitalPortalPage() {
 
               <div className="flex flex-wrap items-center gap-gutter-sm border-t border-surface-container pt-gutter-sm">
                 <Link
-                  to={`/hospital-admin/${encodeURIComponent(item.hospitalId)}`}
+                  to={
+                    item.role === 'STAFF'
+                      ? `/hospital-staff/${encodeURIComponent(item.hospitalId)}`
+                      : `/hospital-admin/${encodeURIComponent(item.hospitalId)}`
+                  }
                   className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-gutter-md font-label text-label-md text-on-primary no-underline hover:bg-primary-container"
                 >
-                  Vào trang quản lý
+                  {item.role === 'STAFF' ? 'Vào cổng Nhân viên' : 'Vào cổng Quản trị'}
                 </Link>
+                {item.role === 'ADMIN' && (
+                  <Link
+                    to={`/hospital-staff/${encodeURIComponent(item.hospitalId)}`}
+                    className="inline-flex h-10 items-center justify-center rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-label text-label-md text-on-surface no-underline hover:bg-surface-container"
+                  >
+                    Xem cổng Nhân viên
+                  </Link>
+                )}
               </div>
             </article>
           ))}

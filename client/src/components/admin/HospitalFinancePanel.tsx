@@ -1,4 +1,5 @@
 import { useState, type SubmitEventHandler } from 'react';
+import InvoiceDetailModal from '@/components/platform/InvoiceDetailModal';
 import {
   Badge,
   Notice,
@@ -7,10 +8,11 @@ import {
   formatDateTime,
   inputClass,
   primaryButton,
+  smallButton,
   useAction,
   useLoad,
 } from '@/components/platform/common';
-import type { InvoiceStatus, WithdrawalStatus } from '@/response/PlatformAdminResponse';
+import type { Invoice, InvoiceStatus, WithdrawalStatus } from '@/response/PlatformAdminResponse';
 import {
   getHospitalInvoices,
   getHospitalWallet,
@@ -47,6 +49,7 @@ export default function HospitalFinancePanel({ hospitalId, role }: { hospitalId:
 
 function AdminFinance({ hospitalId }: { hospitalId: string }) {
   const [txType, setTxType] = useState('');
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const wallet = useLoad((s) => getHospitalWallet(hospitalId, s), `wallet:${hospitalId}`);
   const txs = useLoad((s) => getHospitalWalletTransactions(hospitalId, txType || undefined, s), `tx:${hospitalId}:${txType}`);
   const withdrawals = useLoad((s) => getHospitalWithdrawals(hospitalId, s), `wd:${hospitalId}`);
@@ -137,7 +140,7 @@ function AdminFinance({ hospitalId }: { hospitalId: string }) {
 
       <div className="flex flex-col gap-gutter-sm">
         <h2 className="font-headline text-title-md text-on-surface">Hóa đơn phí nền tảng</h2>
-        <TableShell headers={[{ label: 'Kỳ' }, { label: 'Doanh thu', right: true }, { label: 'Tỷ lệ', right: true }, { label: 'Phí', right: true }, { label: 'Trạng thái' }, { label: 'Hạn' }]} loading={invoices.data === null && !invoices.failed} empty={(invoices.data ?? []).length === 0} colSpan={6}>
+        <TableShell headers={[{ label: 'Kỳ' }, { label: 'Doanh thu', right: true }, { label: 'Tỷ lệ', right: true }, { label: 'Phí', right: true }, { label: 'Trạng thái' }, { label: 'Hạn' }, { label: 'Thao tác', right: true }]} loading={invoices.data === null && !invoices.failed} empty={(invoices.data ?? []).length === 0} colSpan={7}>
           {(invoices.data ?? []).map((i) => (
             <tr key={i.id}>
               <td className="px-4 py-3 font-mono">{String(i.periodMonth).padStart(2, '0')}/{i.periodYear}</td>
@@ -146,10 +149,15 @@ function AdminFinance({ hospitalId }: { hospitalId: string }) {
               <td className="px-4 py-3 text-right font-mono tabular-nums">{currency.format(i.feeAmount)}</td>
               <td className="px-4 py-3"><Badge text={iText[i.status]} tone={iTone[i.status]} />{i.debtAmount > 0 && <span className="ml-2 font-mono text-on-error-container">nợ {currency.format(i.debtAmount)}</span>}</td>
               <td className="px-4 py-3 font-mono">{formatDateTime(i.dueDate)}</td>
+              <td className="px-4 py-3 text-right">
+                <button type="button" onClick={() => setSelectedInvoice(i)} className={smallButton}>Chi tiết</button>
+              </td>
             </tr>
           ))}
         </TableShell>
       </div>
+
+      <InvoiceDetailModal invoice={selectedInvoice} onClose={() => setSelectedInvoice(null)} />
     </section>
   );
 }

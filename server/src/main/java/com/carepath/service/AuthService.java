@@ -148,7 +148,8 @@ public class AuthService {
         Boolean emailVerified = googleJwt.getClaim("email_verified");
         String rawEmail = googleJwt.getClaimAsString("email");
 
-        if (!validIssuer || !validAudience || !Boolean.TRUE.equals(emailVerified) || rawEmail == null || rawEmail.isBlank()) {
+        if (!validIssuer || !validAudience || !Boolean.TRUE.equals(emailVerified) || rawEmail == null
+                || rawEmail.isBlank()) {
             throw new AppException(ErrorCode.UNAUTHENTICATE);
         }
 

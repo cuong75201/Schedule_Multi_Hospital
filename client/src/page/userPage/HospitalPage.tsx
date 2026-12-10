@@ -62,7 +62,7 @@ export default function HospitalPage() {
     hospitals[0];
   const selectedId = selected?.id;
   const details = detailResult && detailResult.hospitalId === selectedId && detailResult.attempt === detailAttempt ? detailResult.details : null;
-  const hasNoMatches = !pagePending && !!pageData && filtered && hospitals.length === 0;
+  const isEmptyDirectory = !pagePending && hospitals.length === 0;
 
   const loadDirectory = useEffectEvent(async (page: number, keyword: string, status: StatusFilter, signal: AbortSignal) => {
     const response = await execute(() => getHospitalDirectory(page, keyword, status === 'ALL' ? undefined : status, signal), signal);
@@ -159,7 +159,7 @@ export default function HospitalPage() {
 
       <section id="hospital-master-detail" className="scroll-mt-16 bg-surface py-section" aria-label="Danh sách và chi tiết bệnh viện">
         <div className="mx-auto grid max-w-[1240px] items-start gap-gutter-lg px-page-margin lg:grid-cols-12">
-          <div className={hasNoMatches ? 'col-span-full' : 'lg:col-span-5'}>
+          <div className={isEmptyDirectory && !selected ? 'col-span-full' : 'lg:col-span-5'}>
             <HospitalDirectoryList hospitals={hospitals} selectedId={selectedId} loading={pagePending} failed={!!directory?.failed} filtered={filtered} onSelect={selectHospital} onRetry={() => { setDirectory(null); setListAttempt(attempt => attempt + 1); }} onReset={() => updateFilter('', 'ALL')} />
             {pageData && pageData.totalPages > 1 && (
               <nav aria-label="Phân trang bệnh viện" className="mt-gutter-md flex flex-wrap items-center justify-between gap-2">

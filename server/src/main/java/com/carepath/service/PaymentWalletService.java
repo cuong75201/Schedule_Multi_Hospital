@@ -280,8 +280,9 @@ public class PaymentWalletService implements IPaymentWalletService {
             } else if (success) {
                 payment.setStatus(PaymentStatus.SUCCESS);
                 payment.setPaidAt(LocalDateTime.now());
-                ledger.post(payment.getHospital(), WalletTxType.CREDIT_PAYMENT, payment.getAmount(), "PAYMENT",
-                        payment.getId().toString(), "Thanh toán online lịch hẹn");
+                if (shouldCreditImmediately(payment.getAppointment())) {
+                    creditOnlinePayment(payment, "Thanh toán online lịch hẹn");
+                }
                 outcome = WebhookEventStatus.PROCESSED;
             } else if (failureIsFinal) {
                 payment.setStatus(PaymentStatus.FAILED);
@@ -311,8 +312,11 @@ public class PaymentWalletService implements IPaymentWalletService {
                 payment.setStatus(PaymentStatus.FAILED);
             } else if (payment.getChannel() == PaymentChannel.ONLINE) {
                 payment.setStatus(PaymentStatus.REFUNDED);
-                ledger.post(payment.getHospital(), WalletTxType.REFUND, payment.getAmount().negate(), "PAYMENT",
-                        payment.getId().toString(), "Hoàn tiền do hủy lịch hẹn");
+                if (transactionRepository.existsByRefTypeAndRefIdAndType("PAYMENT", payment.getId().toString(),
+                        WalletTxType.CREDIT_PAYMENT)) {
+                    ledger.post(payment.getHospital(), WalletTxType.REFUND, payment.getAmount().negate(), "PAYMENT",
+                            payment.getId().toString(), "Hoàn tiền do hủy lịch hẹn");
+                }
             }
         }
     }
@@ -323,6 +327,45 @@ public class PaymentWalletService implements IPaymentWalletService {
         AppointmentEntity target = appointmentRepository.getReferenceById(toAppointmentId);
         paymentRepository.findByAppointmentAndStatusesForUpdate(fromAppointmentId,
                 List.of(PaymentStatus.PENDING, PaymentStatus.SUCCESS)).forEach(p -> p.setAppointment(target));
+    }
+
+    @Override
+    @Transactional
+    public void releaseOnlinePaymentsToHospitalWallet(UUID appointmentId) {
+        if (appointmentId == null) {
+            return;
+        }
+        for (PaymentEntity payment : paymentRepository.findByAppointmentAndStatusesForUpdate(appointmentId,
+                List.of(PaymentStatus.SUCCESS))) {
+            if (payment.getChannel() == PaymentChannel.ONLINE) {
+                AppointmentEntity appt = payment.getAppointment();
+                String desc = appt != null && appt.getStatus() == AppointmentStatus.NO_SHOW
+                        ? "Thanh toán online lịch hẹn (vắng mặt)"
+                        : "Thanh toán online lịch hẹn (đã check-in)";
+                creditOnlinePayment(payment, desc);
+            }
+        }
+    }
+
+    private static boolean shouldCreditImmediately(AppointmentEntity appointment) {
+        if (appointment == null) {
+            return true;
+        }
+        AppointmentStatus status = appointment.getStatus();
+        return status == AppointmentStatus.CHECKED_IN
+                || status == AppointmentStatus.WAITING
+                || status == AppointmentStatus.IN_PROGRESS
+                || status == AppointmentStatus.COMPLETED
+                || status == AppointmentStatus.NO_SHOW;
+    }
+
+    private void creditOnlinePayment(PaymentEntity payment, String description) {
+        String refId = payment.getId().toString();
+        if (transactionRepository.existsByRefTypeAndRefIdAndType("PAYMENT", refId, WalletTxType.CREDIT_PAYMENT)) {
+            return;
+        }
+        ledger.post(payment.getHospital(), WalletTxType.CREDIT_PAYMENT, payment.getAmount(), "PAYMENT", refId,
+                description);
     }
 
     private void failPending(UUID appointmentId) {

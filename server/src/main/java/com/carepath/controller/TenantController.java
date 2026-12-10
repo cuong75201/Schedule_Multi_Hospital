@@ -240,7 +240,7 @@ public class TenantController {
         return  ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+    @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
     @PatchMapping ("/{id}")
     public ResponseEntity<ApiResponse<Hospital>> updateHospital(@PathVariable("id") UUID hospitalId, @Valid @RequestBody HospitalUpdateRequest request) {
         Hospital hospital = tenantService.updateHospital(

@@ -1,6 +1,7 @@
 import {
   Building2,
   ClipboardList,
+  History,
   Pencil,
   Save,
   Search,
@@ -15,6 +16,10 @@ import ScheduleManagementPanel from '@/components/admin/ScheduleManagementPanel'
 import ServiceManagementPanel from '@/components/admin/ServiceManagementPanel';
 import HospitalFinancePanel from '@/components/admin/HospitalFinancePanel';
 import StaffManagementPanel from '@/components/admin/StaffManagementPanel';
+import {
+  AppointmentHistoryModal,
+  CancelAppointmentModal,
+} from '@/components/portal/AppointmentActionModals';
 import { useAdminContext } from '@/layout/admin/AdminLayout';
 import { useToast } from '@/context/Toast.context';
 import useCallApi from '@/hook/useCallApi';
@@ -22,12 +27,16 @@ import type { AppointmentStatus, HospitalDispatchItem } from '@/response/Appoint
 import type { Department, HospitalPolicy } from '@/response/HospitalDetailResponse';
 import type { Service } from '@/response/ServiceResponse';
 import {
+  type AppointmentStatusHistoryItem,
   callNextQueue,
   callQueueByPosition,
+  cancelAppointmentByStaff,
   completeQueueEntry,
+  getHospitalAppointmentHistory,
   getHospitalAppointments,
   handleLateArrival,
   setAppointmentPriority,
+  skipQueueEntry,
   staffCheckInAppointment,
   transitionAppointmentStatus,
 } from '@/service/AppointmentService';
@@ -108,6 +117,11 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   const [priorityOnly, setPriorityOnly] = useState(false);
   const [timeSlotFilter, setTimeSlotFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [historyTarget, setHistoryTarget] = useState<HospitalDispatchItem | null>(null);
+  const [historyItems, setHistoryItems] = useState<AppointmentStatusHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<HospitalDispatchItem | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -246,6 +260,37 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
       } finally {
         setDispatchActionId(null);
       }
+    };
+
+    const openHistoryModal = async (item: HospitalDispatchItem) => {
+      setHistoryTarget(item);
+      setHistoryItems([]);
+      setHistoryLoading(true);
+      try {
+        const res = await executeMutation(() => getHospitalAppointmentHistory(hospitalId, item.appointmentId));
+        if (res && !('failed' in res) && res.result) {
+          setHistoryItems(res.result);
+        }
+      } finally {
+        setHistoryLoading(false);
+      }
+    };
+
+    const submitAdminCancel = async () => {
+      if (!cancelTarget) return;
+      const reason = cancelReason.trim();
+      if (!reason) {
+        showToast('Thiếu lý do', 'Vui lòng nhập lý do hủy lịch khám (BR-1104).', 'warning');
+        return;
+      }
+      const target = cancelTarget;
+      setCancelTarget(null);
+      setCancelReason('');
+      await runDispatchAction(
+        target.appointmentId,
+        () => executeMutation(() => cancelAppointmentByStaff(hospitalId, target.appointmentId, reason)),
+        `Đã hủy lịch khám ${target.bookingCode}.`,
+      );
     };
 
     return (
@@ -585,39 +630,58 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                               </button>
                             )}
                             {item.status === 'WAITING' && item.queuePosition !== null && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  void runDispatchAction(
-                                    item.appointmentId,
-                                    async () => {
-                                      const callRes = await executeMutation(() =>
-                                        callQueueByPosition(
-                                          hospitalId,
-                                          `${item.windowDate}T00:00:00+07:00`,
-                                          item.queuePosition!,
-                                        ),
-                                      );
-                                      if (callRes && typeof callRes === 'object' && 'failed' in callRes && callRes.failed) {
-                                        return callRes;
-                                      }
-                                      return executeMutation(() =>
-                                        transitionAppointmentStatus(
-                                          hospitalId,
-                                          item.appointmentId,
-                                          'IN_PROGRESS',
-                                          'Admin gọi số vào khám',
-                                        ),
-                                      );
-                                    },
-                                    `Đã gọi số ${queueNumber} (${item.patientName}).`,
-                                  )
-                                }
-                                className="px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container cursor-pointer disabled:opacity-50"
-                              >
-                                Gọi số {queueNumber}
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void runDispatchAction(
+                                      item.appointmentId,
+                                      async () => {
+                                        const callRes = await executeMutation(() =>
+                                          callQueueByPosition(
+                                            hospitalId,
+                                            `${item.windowDate}T00:00:00+07:00`,
+                                            item.queuePosition!,
+                                          ),
+                                        );
+                                        if (callRes && typeof callRes === 'object' && 'failed' in callRes && callRes.failed) {
+                                          return callRes;
+                                        }
+                                        return executeMutation(() =>
+                                          transitionAppointmentStatus(
+                                            hospitalId,
+                                            item.appointmentId,
+                                            'IN_PROGRESS',
+                                            'Admin gọi số vào khám',
+                                          ),
+                                        );
+                                      },
+                                      `Đã gọi số ${queueNumber} (${item.patientName}).`,
+                                    )
+                                  }
+                                  className="px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container cursor-pointer disabled:opacity-50"
+                                >
+                                  Gọi số {queueNumber}
+                                </button>
+                                {item.queueEntryId && (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void runDispatchAction(
+                                        item.appointmentId,
+                                        () =>
+                                          executeMutation(() => skipQueueEntry(hospitalId, item.queueEntryId!)),
+                                        `Đã bỏ lượt ${queueNumber} (${item.bookingCode}).`,
+                                      )
+                                    }
+                                    className="px-2.5 py-1.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50"
+                                  >
+                                    Bỏ lượt
+                                  </button>
+                                )}
+                              </>
                             )}
                             {item.status === 'BOOKED' && (
                               <>
@@ -685,8 +749,29 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                                 >
                                   NO_SHOW
                                 </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setCancelTarget(item);
+                                    setCancelReason('');
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-error font-label text-label-sm hover:bg-error-container/40 cursor-pointer disabled:opacity-50"
+                                >
+                                  Hủy lịch
+                                </button>
                               </>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void openHistoryModal(item);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label text-label-sm hover:bg-surface-container-low cursor-pointer"
+                            >
+                              <History size={13} aria-hidden="true" />
+                              <span>Lịch sử</span>
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -697,6 +782,22 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
             </table>
           </div>
         </section>
+
+        <CancelAppointmentModal
+          target={cancelTarget}
+          reason={cancelReason}
+          onReasonChange={setCancelReason}
+          onClose={() => setCancelTarget(null)}
+          onConfirm={() => {
+            void submitAdminCancel();
+          }}
+        />
+        <AppointmentHistoryModal
+          target={historyTarget}
+          items={historyItems}
+          loading={historyLoading}
+          onClose={() => setHistoryTarget(null)}
+        />
       </section>
     );
   }

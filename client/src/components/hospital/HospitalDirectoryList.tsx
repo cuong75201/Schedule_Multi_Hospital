@@ -22,7 +22,7 @@ export function HospitalDirectoryList({ hospitals, selectedId, loading, failed, 
   if (loading) return <div aria-busy="true" className="grid gap-gutter-sm"><span className="sr-only" role="status">Đang tải bệnh viện</span>{[0, 1, 2].map(index => <HospitalCardSkeleton key={index} />)}</div>;
 
   if (filtered && !failed && hospitals.length === 0) return (
-    <div className="mx-auto flex min-h-64 w-full max-w-2xl flex-col items-center justify-center gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest px-gutter-lg py-gutter-xl text-center">
+    <div className="mx-auto flex min-h-64 w-full max-w-4xl flex-col items-center justify-center gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest px-gutter-lg py-gutter-xl text-center">
       <span className="grid size-16 place-items-center rounded-full bg-primary-soft text-primary" aria-hidden="true">
         <SearchX size={36} strokeWidth={1.75} />
       </span>
@@ -32,10 +32,12 @@ export function HospitalDirectoryList({ hospitals, selectedId, loading, failed, 
   );
 
   if (failed || hospitals.length === 0) return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
-      <SearchX size={28} className="text-on-surface-variant" aria-hidden="true" />
-      <p role="status" className="font-headline text-title-md">{failed ? 'Không tải được danh sách bệnh viện' : 'Chưa có bệnh viện để hiển thị'}</p>
-      {failed && <button type="button" onClick={onRetry} className="min-h-11 rounded-md px-3 font-label text-label-md text-primary hover:underline">Thử tải lại</button>}
+    <div className="mx-auto flex min-h-64 w-full max-w-4xl flex-col items-center justify-center gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest px-gutter-lg py-gutter-xl text-center">
+      <span className="grid size-16 place-items-center rounded-full bg-surface-container-low text-on-surface-variant" aria-hidden="true">
+        <SearchX size={36} strokeWidth={1.75} />
+      </span>
+      <p role="status" className="font-headline text-headline-sm sm:text-headline-md">{failed ? 'Không tải được danh sách bệnh viện' : 'Chưa có bệnh viện để hiển thị'}</p>
+      {failed && <button type="button" onClick={onRetry} className="min-h-11 rounded-md border border-outline-variant px-gutter-md font-label text-label-lg text-primary hover:bg-surface-container-low">Thử tải lại</button>}
     </div>
   );
 

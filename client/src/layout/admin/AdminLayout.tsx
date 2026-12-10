@@ -95,6 +95,9 @@ export default function AdminLayout() {
   if (!user) return <Navigate to="/login" replace />;
   if (user.hospitalRole.length === 0) return <Navigate to="/portal" replace />;
   if (!matchedRole) return <Navigate to="/hospital-portal" replace />;
+  if (matchedRole.role === 'STAFF') {
+    return <Navigate to={`/hospital-staff/${encodeURIComponent(activeHospitalId)}`} replace />;
+  }
 
   const hospitalCode = hospital?.code ?? 'BV';
   const hospitalName = hospital?.name ?? matchedRole.hospitalName;

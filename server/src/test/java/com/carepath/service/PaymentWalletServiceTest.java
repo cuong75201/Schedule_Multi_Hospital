@@ -17,14 +17,17 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.carepath.entities.AppointmentEntity;
 import com.carepath.entities.HospitalEntity;
 import com.carepath.entities.HospitalWalletEntity;
 import com.carepath.entities.PaymentEntity;
 import com.carepath.entities.PatientEntity;
 import com.carepath.entities.WalletTransactionEntity;
+import com.carepath.entities.enums.AppointmentStatus;
 import com.carepath.entities.enums.PaymentChannel;
 import com.carepath.entities.enums.PaymentMethod;
 import com.carepath.entities.enums.PaymentStatus;
+import com.carepath.entities.enums.WalletTxType;
 import com.carepath.exception.AppException;
 import com.carepath.exception.ErrorCode;
 import com.carepath.repository.AppointmentRepository;
@@ -111,6 +114,8 @@ class PaymentWalletServiceTest {
         wallet.setBalance(new BigDecimal("500000"));
         UUID appointmentId = UUID.randomUUID();
         when(payments.findByAppointmentAndStatusesForUpdate(any(), any())).thenReturn(java.util.List.of(paid, stale));
+        when(transactions.existsByRefTypeAndRefIdAndType("PAYMENT", paid.getId().toString(),
+                WalletTxType.CREDIT_PAYMENT)).thenReturn(true);
 
         service.settlePaymentsOnCancel(appointmentId);
 
@@ -118,6 +123,50 @@ class PaymentWalletServiceTest {
         assertEquals(PaymentStatus.FAILED, stale.getStatus());
         assertEquals(new BigDecimal("300000"), wallet.getBalance());
         verify(transactions).save(any(WalletTransactionEntity.class));
+    }
+
+    @Test
+    void bookedAppointmentPaymentIsHeldInEscrowUntilCheckInOrNoShow() {
+        AppointmentEntity booked = AppointmentEntity.builder().id(UUID.randomUUID())
+                .status(AppointmentStatus.BOOKED).build();
+        PaymentEntity payment = pending();
+        payment.setAppointment(booked);
+        when(payments.findByGatewayTxnIdForUpdate("T1")).thenReturn(Optional.of(payment));
+        String body = webhook("e-escrow");
+
+        service.handleGatewayWebhook(service.sign(body), body);
+
+        assertEquals(PaymentStatus.SUCCESS, payment.getStatus());
+        assertEquals(BigDecimal.ZERO, wallet.getBalance());
+        verify(transactions, never()).save(any());
+
+        // Khi check-in (WAITING) hoặc NO_SHOW, tiền mới được giải ngân vào ví bệnh viện (idempotent)
+        booked.setStatus(AppointmentStatus.WAITING);
+        when(payments.findByAppointmentAndStatusesForUpdate(booked.getId(), java.util.List.of(PaymentStatus.SUCCESS)))
+                .thenReturn(java.util.List.of(payment));
+        service.releaseOnlinePaymentsToHospitalWallet(booked.getId());
+        assertEquals(new BigDecimal("200000"), wallet.getBalance());
+
+        // Gọi lại lần 2 khi đã có CREDIT_PAYMENT: không cộng trùng
+        when(transactions.existsByRefTypeAndRefIdAndType("PAYMENT", payment.getId().toString(),
+                WalletTxType.CREDIT_PAYMENT)).thenReturn(true);
+        service.releaseOnlinePaymentsToHospitalWallet(booked.getId());
+        assertEquals(new BigDecimal("200000"), wallet.getBalance());
+    }
+
+    @Test
+    void cancelWhileHeldInEscrowRefundsWithoutTouchingHospitalWallet() {
+        PaymentEntity paidInEscrow = pending();
+        paidInEscrow.setStatus(PaymentStatus.SUCCESS);
+        when(payments.findByAppointmentAndStatusesForUpdate(any(), any())).thenReturn(java.util.List.of(paidInEscrow));
+        when(transactions.existsByRefTypeAndRefIdAndType("PAYMENT", paidInEscrow.getId().toString(),
+                WalletTxType.CREDIT_PAYMENT)).thenReturn(false);
+
+        service.settlePaymentsOnCancel(UUID.randomUUID());
+
+        assertEquals(PaymentStatus.REFUNDED, paidInEscrow.getStatus());
+        assertEquals(BigDecimal.ZERO, wallet.getBalance());
+        verify(transactions, never()).save(any());
     }
 
     @Test

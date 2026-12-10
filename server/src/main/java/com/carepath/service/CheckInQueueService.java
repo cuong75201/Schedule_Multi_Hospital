@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.carepath.configuration.HospitalAccess;
 import com.carepath.contracts.ICheckInQueueService;
+import com.carepath.contracts.IPaymentWalletService;
 import com.carepath.entities.AppointmentEntity;
 import com.carepath.entities.AppointmentStatusHistoryEntity;
 import com.carepath.entities.CapacityCounterEntity;
@@ -60,6 +61,7 @@ public class CheckInQueueService implements ICheckInQueueService {
     private final HospitalRepository hospitalRepository;
     private final HospitalAccess hospitalAccess;
     private final CapacityCounterRepository capacityRepository;
+    private final IPaymentWalletService paymentWalletService;
 
     @Override
     @Transactional
@@ -111,6 +113,7 @@ public class CheckInQueueService implements ICheckInQueueService {
         appointment.setCheckedInAt(checkedInAt);
         appointment.setStatus(AppointmentStatus.WAITING);
         enqueueWaitingAppointment(appointment);
+        paymentWalletService.releaseOnlinePaymentsToHospitalWallet(appointment.getId());
         UUID changedById = staff != null ? staff.getUserAccount().getId() : appointment.getPatient().getId();
         recordStatusChange(appointment, AppointmentStatus.BOOKED, changedById, note);
         return new CheckIn(checkIn.getId(), checkIn.getAppointment().getId(),
@@ -212,6 +215,7 @@ public class CheckInQueueService implements ICheckInQueueService {
             appointment.setCheckedInAt(checkedInAt);
             appointment.setStatus(AppointmentStatus.WAITING);
             enqueueWaitingAppointment(appointment);
+            paymentWalletService.releaseOnlinePaymentsToHospitalWallet(appointment.getId());
             recordStatusChange(appointment, AppointmentStatus.BOOKED, staff.getUserAccount().getId(), note);
             return;
         }

@@ -103,6 +103,45 @@ export const completeQueueEntry = (hospitalId: string, queueEntryId: string, sig
     { signal },
   );
 
+export const skipQueueEntry = (hospitalId: string, queueEntryId: string, signal?: AbortSignal) =>
+  api.post<QueueEntryResult, undefined>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/queue/${encodeURIComponent(queueEntryId)}/skip`,
+    undefined,
+    { signal },
+  );
+
+export const cancelAppointmentByStaff = (
+  hospitalId: string,
+  appointmentId: string,
+  reason: string,
+  signal?: AbortSignal,
+) =>
+  api.post<Appointment, { reason: string }>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/appointments/${encodeURIComponent(appointmentId)}/cancel`,
+    { reason },
+    { signal },
+  );
+
+export type AppointmentStatusHistoryItem = {
+  id: string;
+  appointmentId: string;
+  fromStatus: AppointmentStatus | null;
+  toStatus: AppointmentStatus;
+  changedBy: string;
+  changedAt: string;
+  note: string | null;
+};
+
+export const getHospitalAppointmentHistory = (
+  hospitalId: string,
+  appointmentId: string,
+  signal?: AbortSignal,
+) =>
+  api.get<AppointmentStatusHistoryItem[]>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/appointments/${encodeURIComponent(appointmentId)}/history`,
+    { signal },
+  );
+
 export const setAppointmentPriority = (
   hospitalId: string,
   appointmentId: string,

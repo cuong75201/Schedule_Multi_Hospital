@@ -3,8 +3,13 @@ package com.carepath.service;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.parameters.P;
@@ -14,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.carepath.configuration.HospitalAccess;
 import com.carepath.contracts.IAppointmentLifecycleService;
 import com.carepath.contracts.IBookingService.Appointment;
+import com.carepath.contracts.IPaymentWalletService;
 import com.carepath.entities.AppointmentEntity;
 import com.carepath.entities.AppointmentStatusHistoryEntity;
 import com.carepath.entities.HospitalPolicyEntity;
@@ -24,7 +30,10 @@ import com.carepath.exception.ErrorCode;
 import com.carepath.repository.AppointmentRepository;
 import com.carepath.repository.AppointmentStatusHistoryRepository;
 import com.carepath.repository.HospitalPolicyRepository;
+import com.carepath.repository.HospitalStaffRepository;
+import com.carepath.repository.PatientRepository;
 import com.carepath.repository.QueueEntryRepository;
+import com.carepath.repository.UserAccountRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,6 +45,10 @@ public class AppointmentLifecycleService implements IAppointmentLifecycleService
     private final HospitalPolicyRepository policyRepository;
     private final HospitalAccess hospitalAccess;
     private final QueueEntryRepository queueEntryRepository;
+    private final HospitalStaffRepository staffRepository;
+    private final UserAccountRepository userAccountRepository;
+    private final PatientRepository patientRepository;
+    private final IPaymentWalletService paymentWalletService;
 
     @Override
     @Transactional
@@ -58,6 +71,8 @@ public class AppointmentLifecycleService implements IAppointmentLifecycleService
         appointment.setStatus(toStatus);
         if (toStatus == AppointmentStatus.COMPLETED) {
             appointment.setCompletedAt(LocalDateTime.now());
+        } else if (toStatus == AppointmentStatus.NO_SHOW) {
+            paymentWalletService.releaseOnlinePaymentsToHospitalWallet(appointment.getId());
         }
 
         historyRepository.save(AppointmentStatusHistoryEntity.builder()
@@ -98,12 +113,73 @@ public class AppointmentLifecycleService implements IAppointmentLifecycleService
         }
 
         ZoneId storageZone = ZoneId.systemDefault();
-        return historyRepository.findAllByAppointment_IdAndAppointment_Hospital_IdOrderByChangedAtAscIdAsc(id, hospitalId)
-                .stream()
+        List<AppointmentStatusHistoryEntity> histories = historyRepository
+                .findAllByAppointment_IdAndAppointment_Hospital_IdOrderByChangedAtAscIdAsc(id, hospitalId);
+        Map<String, String> actorNames = resolveActorNames(hospitalId, histories);
+        return histories.stream()
                 .map(history -> new AppointmentStatusHistory(history.getId(), id.toString(),
-                        history.getFromStatus(), history.getToStatus(), history.getChangedBy(),
+                        history.getFromStatus(), history.getToStatus(),
+                        actorNames.getOrDefault(history.getChangedBy(), history.getChangedBy()),
                         history.getChangedAt().atZone(storageZone), history.getNote()))
                 .toList();
+    }
+
+    private Map<String, String> resolveActorNames(UUID hospitalId, List<AppointmentStatusHistoryEntity> histories) {
+        Map<String, String> resolved = new HashMap<>();
+        resolved.put("SYSTEM", "Hệ thống (Tự động)");
+
+        Set<UUID> actorUuids = histories.stream()
+                .map(AppointmentStatusHistoryEntity::getChangedBy)
+                .filter(Objects::nonNull)
+                .map(this::tryParseUuid)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (actorUuids.isEmpty()) {
+            return resolved;
+        }
+
+        staffRepository.findAllByHospital_IdAndUserAccount_IdIn(hospitalId, actorUuids)
+                .forEach(staff -> {
+                    if (staff.getUserAccount() != null && staff.getFullName() != null && !staff.getFullName().isBlank()) {
+                        resolved.put(staff.getUserAccount().getId().toString(), staff.getFullName());
+                    }
+                });
+
+        Set<UUID> unresolved = actorUuids.stream()
+                .filter(uuid -> !resolved.containsKey(uuid.toString()))
+                .collect(Collectors.toSet());
+        if (!unresolved.isEmpty()) {
+            userAccountRepository.findAllById(unresolved).forEach(account -> {
+                String name = account.getPatient() != null && account.getPatient().getFullName() != null
+                        && !account.getPatient().getFullName().isBlank()
+                                ? account.getPatient().getFullName()
+                                : account.getUsername();
+                if (name != null && !name.isBlank()) {
+                    resolved.put(account.getId().toString(), name);
+                }
+            });
+        }
+
+        Set<UUID> stillUnresolved = actorUuids.stream()
+                .filter(uuid -> !resolved.containsKey(uuid.toString()))
+                .collect(Collectors.toSet());
+        if (!stillUnresolved.isEmpty()) {
+            patientRepository.findAllById(stillUnresolved).forEach(patient -> {
+                if (patient.getFullName() != null && !patient.getFullName().isBlank()) {
+                    resolved.put(patient.getId().toString(), patient.getFullName());
+                }
+            });
+        }
+
+        return resolved;
+    }
+
+    private UUID tryParseUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @Override
