@@ -103,8 +103,30 @@ public class TenantController {
         @Size(max = 255, message = "Tên khoa tối đa 255 ký tự")
         String name
     ) {}
+    record ServiceUpdateRequest(
+        UUID departmentId,
+
+        @NotBlank(message = "Mã dịch vụ không được để trống")
+        @Size(max = 255, message = "Mã dịch vụ tối đa 255 ký tự")
+        String code,
+
+        @NotBlank(message = "Tên dịch vụ không được để trống")
+        @Size(max = 255, message = "Tên dịch vụ tối đa 255 ký tự")
+        String name,
+
+        @Nullable
+        @Positive(message = "Thời lượng phải lớn hơn 0")
+        Integer durationMin,
+
+        @Nullable
+        @PositiveOrZero(message = "Giá không được âm")
+        @Digits(integer = 12, fraction = 0, message = "Giá phải là số nguyên tối đa 12 chữ số")
+        BigDecimal price,
+
+        @NotNull(message = "Vui lòng chọn cấu hình chọn bác sĩ")
+        Boolean requiresDoctorSelection
+    ) {}
     record ServiceRequest(
-        @NotNull(message = "Khoa không được để trống")
         UUID departmentId,
 
         @NotBlank(message = "Mã dịch vụ không được để trống")
@@ -253,6 +275,18 @@ public class TenantController {
         return  ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+    @PatchMapping("/{hospitalId}/departments/{departmentId}")
+    public ApiResponse<Department> updateDepartment(
+            @PathVariable("hospitalId") UUID hospitalId,
+            @PathVariable("departmentId") UUID departmentId,
+            @Valid @RequestBody DepartmentRequest request) {
+        return ApiResponse.<Department>builder()
+                .message("Cập nhật khoa thành công")
+                .result(tenantService.updateDepartment(hospitalId, departmentId, request.code(), request.name()))
+                .build();
+    }
+
     @GetMapping ("/{id}/departments")
     public ResponseEntity<ApiResponse<List<Department>>> getAllDeparments(@PathVariable("id") UUID hospitalId) {
         List<Department> departments = tenantService.getAllDepartments(hospitalId);
@@ -299,6 +333,26 @@ public class TenantController {
             .build();
 
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
+    }
+
+    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+    @PatchMapping("/{hospitalId}/services/{serviceId}")
+    public ApiResponse<Service> updateService(
+            @PathVariable("hospitalId") UUID hospitalId,
+            @PathVariable("serviceId") UUID serviceId,
+            @Valid @RequestBody ServiceUpdateRequest request) {
+        return ApiResponse.<Service>builder()
+                .message("Cập nhật dịch vụ thành công")
+                .result(tenantService.updateService(
+                        hospitalId,
+                        serviceId,
+                        request.departmentId(),
+                        request.code(),
+                        request.name(),
+                        request.durationMin(),
+                        request.price(),
+                        request.requiresDoctorSelection()))
+                .build();
     }
 
     @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")

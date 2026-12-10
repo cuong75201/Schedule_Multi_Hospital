@@ -6,6 +6,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import com.carepath.contracts.ITenantService;
@@ -45,6 +46,7 @@ public class TenantService implements ITenantService {
     private final DepartmentMapper departmentMapper;
     private final ServiceMapper serviceMapper;
     private final HospitalPolicyMapper hospitalPolicyMapper;
+    private final AdminAuditLogger adminAuditLogger;
 
 
 	@Override
@@ -70,9 +72,13 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
+	@Transactional
 	public Hospital updateHospital(UUID hospitalId, String name, String address, String phone, String timezone, HospitalStatus status) {
 		HospitalEntity hospitalEntity = hospitalRepository.findById(hospitalId)
 				.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+		Map<String, Object> oldValue = Map.of(
+				"name", hospitalEntity.getName(),
+				"status", hospitalEntity.getStatus().name());
 
 		if (name != null) {
 			hospitalEntity.setName(name);
@@ -97,6 +103,8 @@ public class TenantService implements ITenantService {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
 
+		adminAuditLogger.log(hospitalId, "UPDATE", "Hospital", hospitalId.toString(), oldValue,
+				Map.of("name", updated.getName(), "status", updated.getStatus().name()));
 		return hospitalMapper.toHospital(updated);
 	}
 
@@ -109,6 +117,7 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
+	@Transactional
 	public Department createDepartment(UUID hospitalId, String code, String name) {
         HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
@@ -121,8 +130,29 @@ public class TenantService implements ITenantService {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
+        adminAuditLogger.log(hospitalId, "CREATE", "Department", savedDepartment.getId().toString(), null,
+                Map.of("code", savedDepartment.getCode(), "name", savedDepartment.getName()));
         return departmentMapper.toDepartment(savedDepartment);
 	}
+
+    @Override
+    @Transactional
+    public Department updateDepartment(UUID hospitalId, UUID departmentId, String code, String name) {
+        DepartmentEntity department = departmentRepository.findByIdAndHospital_Id(departmentId, hospitalId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        Map<String, Object> oldValue = Map.of("code", department.getCode(), "name", department.getName());
+        department.setCode(code);
+        department.setName(name);
+
+        try {
+            DepartmentEntity updated = departmentRepository.save(department);
+            adminAuditLogger.log(hospitalId, "UPDATE", "Department", updated.getId().toString(), oldValue,
+                    Map.of("code", updated.getCode(), "name", updated.getName()));
+            return departmentMapper.toDepartment(updated);
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+    }
 
     @Override 
     public List<Department> getAllDepartments(UUID hospitalId) {
@@ -140,10 +170,14 @@ public class TenantService implements ITenantService {
     }
 
 	@Override
+    @Transactional
 	public Service createService(UUID hospitalId, UUID departmentId, String code, String name, Integer durationMin,
 			BigDecimal price, boolean requiresDoctorSelection) {
         HospitalEntity hospital = hospitalRepository.findById(hospitalId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        DepartmentEntity department = departmentRepository.findById(departmentId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        DepartmentEntity department = departmentId == null
+                ? null
+                : departmentRepository.findByIdAndHospital_Id(departmentId, hospitalId)
+                        .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         ServiceEntity service = ServiceEntity.builder()
             .hospital(hospital)
@@ -162,8 +196,40 @@ public class TenantService implements ITenantService {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
+        adminAuditLogger.log(hospitalId, "CREATE", "Service", saved.getId().toString(), null,
+                Map.of("code", saved.getCode(), "name", saved.getName()));
         return serviceMapper.toService(saved);
 	}
+
+    @Override
+    @Transactional
+    public Service updateService(UUID hospitalId, UUID serviceId, UUID departmentId, String code, String name,
+            Integer durationMin, BigDecimal price, boolean requiresDoctorSelection) {
+        ServiceEntity service = serviceRepository.findById(serviceId)
+                .filter(s -> s.getHospital().getId().equals(hospitalId))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        Map<String, Object> oldValue = Map.of("code", service.getCode(), "name", service.getName());
+        DepartmentEntity department = departmentId == null
+                ? null
+                : departmentRepository.findByIdAndHospital_Id(departmentId, hospitalId)
+                        .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+
+        service.setDepartment(department);
+        service.setCode(code);
+        service.setName(name);
+        service.setDurationMin(durationMin);
+        service.setPrice(price);
+        service.setRequiresDoctorSelection(requiresDoctorSelection);
+
+        try {
+            ServiceEntity updated = serviceRepository.save(service);
+            adminAuditLogger.log(hospitalId, "UPDATE", "Service", updated.getId().toString(), oldValue,
+                    Map.of("code", updated.getCode(), "name", updated.getName()));
+            return serviceMapper.toService(updated);
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+    }
 
 	@Override
 	public List<Service> getListService(UUID hospitalId, Pageable pageable) {
@@ -189,11 +255,13 @@ public class TenantService implements ITenantService {
 	}
 
 	@Override
+    @Transactional
 	public Service setServiceDoctorSelection(UUID hospitalId, UUID serviceId, boolean requiresDoctorSelection) {
 		ServiceEntity service = serviceRepository.findById(serviceId)
 				.filter(s -> s.getHospital().getId().equals(hospitalId))
 				.orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
+		boolean previousValue = service.isRequiresDoctorSelection();
 		service.setRequiresDoctorSelection(requiresDoctorSelection);
 
 		ServiceEntity saved;
@@ -203,6 +271,9 @@ public class TenantService implements ITenantService {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
 
+		adminAuditLogger.log(hospitalId, "UPDATE", "Service", saved.getId().toString(),
+				Map.of("requiresDoctorSelection", previousValue),
+				Map.of("requiresDoctorSelection", saved.isRequiresDoctorSelection()));
 		return serviceMapper.toService(saved);
 	}
 
@@ -229,6 +300,7 @@ public class TenantService implements ITenantService {
 						.hospital(hospital)
 						.service(policyService)
 						.build());
+		boolean isNewPolicy = policy.getId() == null;
 
 		policy.setBookingAdvanceDays(bookingAdvanceDays);
 		policy.setAllowOverbooking(allowOverbooking);
@@ -247,6 +319,11 @@ public class TenantService implements ITenantService {
 			throw new AppException(ErrorCode.CONFLICT);
 		}
 
+		adminAuditLogger.log(hospitalId, isNewPolicy ? "CREATE" : "UPDATE", "HospitalPolicy",
+				saved.getId().toString(), null,
+				Map.of("bookingAdvanceDays", saved.getBookingAdvanceDays(),
+						"allowOverbooking", saved.isAllowOverbooking(),
+						"checkinLateMin", saved.getCheckinLateMin()));
 		return hospitalPolicyMapper.toHospitalPolicy(saved);
 	}
 

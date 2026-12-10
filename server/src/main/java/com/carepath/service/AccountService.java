@@ -4,6 +4,7 @@ package com.carepath.service;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.carepath.dto.request.RegisterRequest;
 import com.carepath.dto.response.RegisterResponse;
@@ -23,6 +24,7 @@ public class AccountService{
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     
+    @Transactional
     public RegisterResponse createUser(RegisterRequest request){
         UserAccountEntity user = userMapper.toUseAccountEntity(request);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));

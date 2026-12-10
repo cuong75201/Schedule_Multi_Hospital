@@ -1,9 +1,12 @@
 package com.carepath.contracts;
 
 import java.util.List;
+import java.util.UUID;
+
+import com.carepath.dto.request.RegisterRequest;
 
 /**
- * IHospitalStaffService: Quản lý danh sách nhân sự và phân vai trò (ADMIN, STAFF, DOCTOR)
+ * IHospitalStaffService: Quản lý danh sách nhân sự và phân vai trò (ADMIN, STAFF)
  * trực thuộc từng bệnh viện trên hệ thống.
  *
  * Các bảng liên quan:
@@ -12,20 +15,21 @@ import java.util.List;
  */
 public interface IHospitalStaffService {
 
-    /**
-     * Thêm mới một nhân sự vào bệnh viện với vai trò cụ thể (có thể gắn userAccountId hoặc để trống).
-     * @param hospitalId
-     * @param fullName
-     * @param role
-     * @param userAccountId
-     * @return HospitalStaff
-     */
+    /** Thêm hồ sơ STAFF vào bệnh viện, có thể liên kết với một tài khoản hiện có. */
     HospitalStaff addStaff(
             String hospitalId,
             String fullName,
-            String role,         // ADMIN | STAFF | DOCTOR (khớp StaffRole enum)
             String userAccountId // Có thể null
     );
+
+    HospitalStaff updateStaff(
+            String hospitalId,
+            String staffId,
+            String fullName);
+
+    HospitalStaff createStaffAccount(
+            String hospitalId,
+            RegisterRequest request);
 
     /**
      * Ngừng kích hoạt nhân sự tại bệnh viện (chuyển status sang INACTIVE).
@@ -35,15 +39,19 @@ public interface IHospitalStaffService {
             String staffId
     );
 
+    void deactivateStaff(UUID hospitalId, String staffId);
+
+    void activateStaff(UUID hospitalId, String staffId);
+
     /**
-     * Lấy danh sách nhân sự của một bệnh viện lọc theo vai trò (ADMIN, STAFF, DOCTOR).
+     * Lấy danh sách nhân sự của một bệnh viện lọc theo vai trò (ADMIN, STAFF).
      * @param hospitalId
      * @param role
      * @return List<HospitalStaff>
      */
     List<HospitalStaff> listStaffByRole(
             String hospitalId,
-            String role // ADMIN | STAFF | DOCTOR (khớp StaffRole enum)
+            String role // ADMIN | STAFF (khớp StaffRole enum)
     );
 
 
@@ -52,7 +60,7 @@ public interface IHospitalStaffService {
             String hospitalId,
             String userAccountId,
             String fullName,
-            String role,  // ADMIN | STAFF | DOCTOR
+            String role,  // ADMIN | STAFF
             String status // ACTIVE | INACTIVE | SUSPENDED
     ) {}
 }
