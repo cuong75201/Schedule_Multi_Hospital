@@ -5,13 +5,17 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.carepath.contracts.IDoctorSchedulingService;
 import com.carepath.entities.DepartmentEntity;
@@ -52,6 +56,7 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
     private final ServiceRepository serviceRepository;
     private final DepartmentRepository departmentRepository;
     private final DoctorScheduleRepository doctorScheduleRepository;
+    private final AdminAuditLogger adminAuditLogger;
     private final DoctorMapper doctorMapper;
     private final DoctorHospitalMapper doctorHospitalMapper;
     private final DoctorServiceMapper doctorServiceMapper;
@@ -69,11 +74,133 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
         DoctorEntity saved;
         try {
             saved = doctorRepository.save(entity);
-        } catch (Exception e) {
+        } catch (DataIntegrityViolationException e) {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
         return doctorMapper.toDoctor(saved);
+    }
+
+    @Override
+    @Transactional
+    public Doctor createDoctorForHospital(UUID hospitalId, String fullName, String licenseNo, String phone,
+            String email) {
+        HospitalEntity hospital = hospitalRepository.findById(hospitalId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        DoctorEntity doctor = DoctorEntity.builder()
+                .fullName(fullName)
+                .licenseNo(licenseNo)
+                .phone(phone)
+                .email(email)
+                .build();
+
+        try {
+            DoctorEntity savedDoctor = doctorRepository.saveAndFlush(doctor);
+            DoctorHospitalEntity assignment = DoctorHospitalEntity.builder()
+                    .id(new DoctorHospitalId(savedDoctor.getId(), hospitalId))
+                    .doctor(savedDoctor)
+                    .hospital(hospital)
+                    .build();
+            doctorHospitalRepository.saveAndFlush(assignment);
+            adminAuditLogger.log(hospitalId, "CREATE", "Doctor", savedDoctor.getId().toString(), null,
+                    Map.of("fullName", savedDoctor.getFullName()));
+            return doctorMapper.toDoctor(savedDoctor);
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Doctor> getDoctorsByHospital(UUID hospitalId) {
+        return getDoctorsByHospital(hospitalId, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Doctor> getDoctorsByHospital(UUID hospitalId, boolean includeInactive) {
+        if (!hospitalRepository.existsById(hospitalId)) {
+            throw new AppException(ErrorCode.NOT_FOUND);
+        }
+        List<DoctorHospitalEntity> assignments = includeInactive
+                ? doctorHospitalRepository.findAllByHospital_Id(hospitalId)
+                : doctorHospitalRepository.findAllByHospital_IdAndStatus(hospitalId, EntityStatus.ACTIVE);
+        return assignments
+                .stream()
+                .map(assignment -> {
+                    Doctor doctor = doctorMapper.toDoctor(assignment.getDoctor());
+                    return new Doctor(
+                            doctor.id(),
+                            doctor.fullName(),
+                            doctor.licenseNo(),
+                            doctor.phone(),
+                            doctor.email(),
+                            assignment.getStatus(),
+                            doctor.createdAt());
+                })
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public Doctor updateDoctorForHospital(UUID hospitalId, UUID doctorId, String fullName, String licenseNo,
+            String phone, String email) {
+        DoctorHospitalId assignmentId = new DoctorHospitalId(doctorId, hospitalId);
+        doctorHospitalRepository.findById(assignmentId)
+                .filter(assignment -> assignment.getStatus() == EntityStatus.ACTIVE)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        DoctorEntity doctor = doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        Map<String, Object> oldValue = new HashMap<>();
+        oldValue.put("fullName", doctor.getFullName());
+        oldValue.put("licenseNo", doctor.getLicenseNo());
+        oldValue.put("phone", doctor.getPhone());
+        oldValue.put("email", doctor.getEmail());
+        doctor.setFullName(fullName.strip());
+        doctor.setLicenseNo(licenseNo);
+        doctor.setPhone(phone);
+        doctor.setEmail(email);
+        DoctorEntity updated = doctorRepository.save(doctor);
+        Map<String, Object> newValue = new HashMap<>();
+        newValue.put("fullName", updated.getFullName());
+        newValue.put("licenseNo", updated.getLicenseNo());
+        newValue.put("phone", updated.getPhone());
+        newValue.put("email", updated.getEmail());
+        adminAuditLogger.log(hospitalId, "UPDATE", "Doctor", doctorId.toString(), oldValue, newValue);
+        return doctorMapper.toDoctor(updated);
+    }
+
+    @Override
+    @Transactional
+    public void deactivateDoctorForHospital(UUID hospitalId, UUID doctorId) {
+        DoctorHospitalEntity assignment = doctorHospitalRepository
+                .findById(new DoctorHospitalId(doctorId, hospitalId))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        if (assignment.getStatus() == EntityStatus.INACTIVE) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+        String oldStatus = assignment.getStatus().name();
+        assignment.setStatus(EntityStatus.INACTIVE);
+        doctorHospitalRepository.save(assignment);
+        adminAuditLogger.log(hospitalId, "DEACTIVATE", "DoctorHospital", doctorId.toString(),
+                Map.of("status", oldStatus),
+                Map.of("status", EntityStatus.INACTIVE.name()));
+    }
+
+    @Override
+    @Transactional
+    public void activateDoctorForHospital(UUID hospitalId, UUID doctorId) {
+        DoctorHospitalEntity assignment = doctorHospitalRepository
+                .findById(new DoctorHospitalId(doctorId, hospitalId))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        if (assignment.getStatus() != EntityStatus.INACTIVE) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+        String oldStatus = assignment.getStatus().name();
+        assignment.setStatus(EntityStatus.ACTIVE);
+        doctorHospitalRepository.save(assignment);
+        adminAuditLogger.log(hospitalId, "ACTIVATE", "DoctorHospital", doctorId.toString(),
+                Map.of("status", oldStatus), Map.of("status", assignment.getStatus().name()));
     }
 
     @Override
@@ -151,6 +278,7 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
     }
 
     @Override
+    @Transactional
     public DoctorSchedule createDoctorSchedule(UUID doctorId, UUID hospitalId, UUID departmentId,
             ZonedDateTime scheduleDate, Shift shift, ZonedDateTime startTime, ZonedDateTime endTime) {
         DoctorEntity doctor = doctorRepository.findById(doctorId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
@@ -201,17 +329,82 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
+        adminAuditLogger.log(hospitalId, "CREATE", "DoctorSchedule", saved.getId().toString(), null,
+                Map.of("doctorId", doctorId.toString(), "scheduleDate", localScheduleDate.toString(),
+                        "shift", shift.name()));
         return doctorScheduleMapper.toDoctorSchedule(saved);
     }
 
     @Override
     @Transactional
-    public DoctorSchedule setScheduleLeave(UUID scheduleId, String reason) {
-        DoctorScheduleEntity entity = doctorScheduleRepository.findById(scheduleId).orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+    public DoctorSchedule updateDoctorSchedule(UUID hospitalId, UUID scheduleId, UUID departmentId,
+            ZonedDateTime scheduleDate, Shift shift, ZonedDateTime startTime, ZonedDateTime endTime) {
+        DoctorScheduleEntity entity = doctorScheduleRepository.findByIdAndHospital_Id(scheduleId, hospitalId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        if (entity.getStatus() == ScheduleStatus.LEAVE) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+
+        HospitalEntity hospital = entity.getHospital();
+        ZoneId zone = ZoneId.of(hospital.getTimezone());
+        LocalDate localScheduleDate = scheduleDate.withZoneSameInstant(zone).toLocalDate();
+        ZonedDateTime localStart = startTime.withZoneSameInstant(zone);
+        ZonedDateTime localEnd = endTime.withZoneSameInstant(zone);
+        if (!localStart.toLocalDate().equals(localScheduleDate) || !localEnd.toLocalDate().equals(localScheduleDate)) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        LocalTime start = localStart.toLocalTime();
+        LocalTime end = localEnd.toLocalTime();
+        if (!start.isBefore(end)) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+
+        DepartmentEntity department = departmentId == null
+                ? null
+                : departmentRepository.findByIdAndHospital_Id(departmentId, hospitalId)
+                        .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        List<DoctorScheduleEntity> sameDaySchedules = doctorScheduleRepository.findAllByDoctor_IdAndHospital_IdAndScheduleDate(
+                entity.getDoctor().getId(), hospitalId, localScheduleDate);
+        for (DoctorScheduleEntity existing : sameDaySchedules) {
+            if (existing.getId().equals(entity.getId())) continue;
+            if (existing.getShift() == shift
+                    || (start.isBefore(existing.getEndTime()) && end.isAfter(existing.getStartTime()))) {
+                throw new AppException(ErrorCode.CONFLICT);
+            }
+        }
+
+        Map<String, Object> oldValue = Map.of(
+                "scheduleDate", entity.getScheduleDate().toString(),
+                "shift", entity.getShift().name(),
+                "startTime", entity.getStartTime().toString(),
+                "endTime", entity.getEndTime().toString());
+        entity.setDepartment(department);
+        entity.setScheduleDate(localScheduleDate);
+        entity.setShift(shift);
+        entity.setStartTime(start);
+        entity.setEndTime(end);
+        DoctorScheduleEntity updated;
+        try {
+            updated = doctorScheduleRepository.save(entity);
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+        adminAuditLogger.log(hospitalId, "UPDATE", "DoctorSchedule", updated.getId().toString(), oldValue,
+                Map.of("scheduleDate", localScheduleDate.toString(), "shift", shift.name(),
+                        "startTime", start.toString(), "endTime", end.toString()));
+        return doctorScheduleMapper.toDoctorSchedule(updated);
+    }
+
+    @Override
+    @Transactional
+    public DoctorSchedule setScheduleLeave(UUID hospitalId, UUID scheduleId, String reason) {
+        DoctorScheduleEntity entity = doctorScheduleRepository.findByIdAndHospital_Id(scheduleId, hospitalId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if(entity.getStatus() == ScheduleStatus.LEAVE)
             throw new AppException(ErrorCode.CONFLICT);
 
+        String oldStatus = entity.getStatus().name();
         entity.setStatus(ScheduleStatus.LEAVE);
 
         DoctorScheduleEntity saved;
@@ -221,6 +414,8 @@ public class DoctorScheduleService implements IDoctorSchedulingService {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
+        adminAuditLogger.log(hospitalId, "LEAVE", "DoctorSchedule", saved.getId().toString(),
+                Map.of("status", oldStatus), Map.of("status", saved.getStatus().name(), "reason", reason.strip()));
         return doctorScheduleMapper.toDoctorSchedule(saved);
     }
 

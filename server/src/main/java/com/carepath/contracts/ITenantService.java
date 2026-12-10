@@ -102,6 +102,12 @@ public interface ITenantService {
                         String code,
                         String name);
 
+        Department updateDepartment(
+                        UUID hospitalId,
+                        UUID departmentId,
+                        String code,
+                        String name);
+
         /**
          * Lấy tất cả khoa theo từng bệnh viện
          * 
@@ -131,6 +137,16 @@ public interface ITenantService {
                         String name,
                         Integer durationMin, // Có thể null
                         BigDecimal price, // Có thể null
+                        boolean requiresDoctorSelection);
+
+        Service updateService(
+                        UUID hospitalId,
+                        UUID serviceId,
+                        UUID departmentId,
+                        String code,
+                        String name,
+                        Integer durationMin,
+                        BigDecimal price,
                         boolean requiresDoctorSelection);
 
         /**
