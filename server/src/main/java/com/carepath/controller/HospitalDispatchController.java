@@ -34,6 +34,7 @@ public class HospitalDispatchController {
 
     private final AppointmentRepository appointmentRepository;
     private final QueueEntryRepository queueEntryRepository;
+    private final com.carepath.repository.PaymentRepository paymentRepository;
 
     public record HospitalDispatchItem(
             UUID appointmentId,
@@ -50,7 +51,9 @@ public class HospitalDispatchController {
             String endTime,
             UUID queueEntryId,
             Integer queuePosition,
-            QueueStatus queueStatus) {
+            QueueStatus queueStatus,
+            String paymentStatus,
+            java.math.BigDecimal price) {
     }
 
     @GetMapping
@@ -68,6 +71,13 @@ public class HospitalDispatchController {
                         .collect(Collectors.toMap(
                                 q -> q.getAppointment().getId(),
                                 Function.identity(),
+                                (first, second) -> first));
+
+        // Thanh toán mới nhất của mỗi lịch hẹn (danh sách đã sắp xếp mới nhất trước)
+        Map<UUID, com.carepath.entities.PaymentEntity> paymentByAppointmentId = appointmentIds.isEmpty()
+                ? Map.of()
+                : paymentRepository.findAllByAppointment_IdInOrderByCreatedAtDesc(appointmentIds).stream()
+                        .collect(Collectors.toMap(p -> p.getAppointment().getId(), Function.identity(),
                                 (first, second) -> first));
 
         List<HospitalDispatchItem> items = appointments.stream().map(appt -> {
@@ -97,7 +107,10 @@ public class HospitalDispatchController {
                     window.getEndTime().atZone(zone).format(TIME_FORMATTER),
                     queue == null ? null : queue.getId(),
                     queue == null ? null : queue.getQueuePosition(),
-                    queue == null ? null : queue.getStatus());
+                    queue == null ? null : queue.getStatus(),
+                    paymentByAppointmentId.containsKey(appt.getId())
+                            ? paymentByAppointmentId.get(appt.getId()).getStatus().name() : null,
+                    service.getPrice());
         }).toList();
 
         return ApiResponse.<List<HospitalDispatchItem>>builder()

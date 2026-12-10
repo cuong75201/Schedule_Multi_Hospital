@@ -2,26 +2,25 @@ import {
   ArrowLeft,
   Building2,
   Calendar,
-  CheckCircle2,
   Clock3,
   CreditCard,
-  Info,
-  QrCode,
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import Loading from '@/components/fallback/Loading';
 import { useAuth } from '@/context/Auth.context';
 import useCallApi from '@/hook/useCallApi';
 import type { Department } from '@/response/HospitalDetailResponse';
 import type { ReceptionWindow } from '@/response/ReceptionWindowResponse';
 import type { Service } from '@/response/ServiceResponse';
+import { createBooking } from '@/service/AppointmentService';
+import { createOnlinePayment, goToPayUrl } from '@/service/PaymentService';
 import { getReceptionWindows } from '@/service/ReceptionWindowService';
 import { getHospitalDepartments, getServiceListByHospital } from '@/service/TenantService';
 
-type PaymentMethod = 'VNPAY' | 'COUNTER';
+type PaymentMethod = 'ONLINE' | 'COUNTER';
 
 interface PaymentLocationState {
   service?: Service;
@@ -71,8 +70,13 @@ export default function PaymentPage() {
   const [summaryLoading, setSummaryLoading] = useState<boolean>(!!(hospitalId && serviceId && windowId && date));
   const [summaryError, setSummaryError] = useState('');
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('VNPAY');
-  const [demoPaid, setDemoPaid] = useState(false);
+  const navigate = useNavigate();
+  const { execute: executeSubmit } = useCallApi({ showErrorToast: false });
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('ONLINE');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  // Giữ lại lịch đã tạo để bấm thử lại (khi bước thanh toán lỗi) không đặt lịch lần hai.
+  const [bookedAppointmentId, setBookedAppointmentId] = useState<string | null>(null);
 
   const loadSummary = useEffectEvent(
     async (hId: string, sId: string, wId: string, targetDate: string, signal: AbortSignal) => {
@@ -133,6 +137,35 @@ export default function PaymentPage() {
   if (authLoading) return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
 
+  const handleConfirm = async () => {
+    setSubmitting(true);
+    setSubmitError('');
+    let appointmentId = bookedAppointmentId;
+    if (!appointmentId) {
+      const booking = await executeSubmit(() => createBooking(windowId));
+      if (!booking || 'failed' in booking || !booking.result) {
+        setSubmitError(booking?.message ?? 'Không thể tạo lịch hẹn. Vui lòng thử lại.');
+        setSubmitting(false);
+        return;
+      }
+      appointmentId = booking.result.id;
+      setBookedAppointmentId(appointmentId);
+    }
+    if (paymentMethod === 'COUNTER') {
+      void navigate('/portal', { replace: true });
+      return;
+    }
+    const intent = await executeSubmit(() => createOnlinePayment(appointmentId));
+    if (!intent || 'failed' in intent || !intent.result) {
+      setSubmitError(
+        `Đã tạo lịch hẹn nhưng chưa khởi tạo được thanh toán online${intent?.message ? `: ${intent.message}` : ''}. Bấm thử lại hoặc thanh toán sau trong Cổng bệnh nhân.`,
+      );
+      setSubmitting(false);
+      return;
+    }
+    goToPayUrl(intent.result.payUrl, navigate);
+  };
+
   const hasSelection = !!(hospitalId && serviceId && windowId && date);
 
   const amountText =
@@ -145,8 +178,8 @@ export default function PaymentPage() {
     ? `Bác sĩ #${effectiveDoctorId.slice(0, 8).toUpperCase()}`
     : 'Phân bổ theo khoa';
 
-  const paymentMethods: { id: PaymentMethod; label: string; desc: string; icon: typeof QrCode }[] = [
-    { id: 'VNPAY', label: 'VNPay', desc: 'Thanh toán trực tuyến qua cổng VNPay / mã QR', icon: CreditCard },
+  const paymentMethods: { id: PaymentMethod; label: string; desc: string; icon: typeof CreditCard }[] = [
+    { id: 'ONLINE', label: 'Thanh toán online', desc: 'Thanh toán qua cổng thanh toán (giả lập trong môi trường thử nghiệm)', icon: CreditCard },
     { id: 'COUNTER', label: 'Thanh toán tại quầy', desc: 'Thanh toán trực tiếp tại quầy tiếp nhận bệnh viện khi check-in', icon: Building2 },
   ];
 
@@ -185,21 +218,11 @@ export default function PaymentPage() {
           <div className="grid grid-cols-1 items-start gap-gutter-xl lg:grid-cols-12">
             {/* LEFT: Payment UI (Illustrative) */}
             <div className="flex flex-col gap-gutter-md lg:col-span-7">
-              <div className="flex items-start gap-3 rounded-xl border border-outline-variant bg-primary-soft/50 p-gutter-md text-on-primary-soft">
-                <Info size={20} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-                <p className="font-body text-body-sm">
-                  <strong>Dữ liệu thanh toán minh họa:</strong> Giao diện thanh toán là mô phỏng trên frontend, chưa kết nối cổng thanh toán hay gọi API tạo lịch hẹn.
-                </p>
-              </div>
-
               <article className="flex flex-col gap-gutter-lg rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg">
                 <header className="flex items-center justify-between gap-2 border-b border-surface-container pb-gutter-sm">
                   <h2 className="font-headline text-title-lg text-on-surface">
                     Chọn phương thức thanh toán
                   </h2>
-                  <span className="rounded-full bg-surface-container-low px-2.5 py-0.5 font-label text-label-sm text-on-surface-variant">
-                    Minh họa
-                  </span>
                 </header>
 
                 <div className="flex flex-col gap-gutter-sm" role="radiogroup" aria-label="Phương thức thanh toán">
@@ -211,7 +234,7 @@ export default function PaymentPage() {
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        disabled={demoPaid}
+                        disabled={submitting}
                         onClick={() => setPaymentMethod(id)}
                         className={`flex items-center gap-gutter-md rounded-lg border p-gutter-md text-left transition-colors duration-state-change disabled:opacity-70 ${
                           selected
@@ -235,17 +258,10 @@ export default function PaymentPage() {
                   })}
                 </div>
 
-                {paymentMethod === 'VNPAY' ? (
-                  <div className="flex flex-col items-center gap-gutter-sm rounded-lg border border-dashed border-outline-variant bg-surface-container-low p-gutter-lg text-center">
-                    <div className="flex h-32 w-32 items-center justify-center rounded-lg border border-outline-variant bg-surface-container-lowest">
-                      <QrCode size={88} className="text-primary" aria-hidden="true" />
-                    </div>
-                    <span className="font-mono text-mono-sm text-on-surface">
-                      Nội dung CK: {`CAREPATH-${windowId.slice(0, 8).toUpperCase()}`}
-                    </span>
-                    <span className="font-body text-body-sm text-on-surface-variant">
-                      Mã VNPay minh họa · Số tiền: <strong className="text-primary">{amountText}</strong>
-                    </span>
+                {paymentMethod === 'ONLINE' ? (
+                  <div className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md font-body text-body-sm text-on-surface-variant">
+                    Lịch hẹn được tạo ngay khi bạn xác nhận, sau đó bạn sẽ được chuyển tới cổng thanh toán để trả{' '}
+                    <strong className="text-on-surface">{amountText}</strong>. Bạn cũng có thể thanh toán sau trong Cổng bệnh nhân.
                   </div>
                 ) : (
                   <div className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md font-body text-body-sm text-on-surface-variant">
@@ -272,15 +288,6 @@ export default function PaymentPage() {
                       {`CAREPATH-${windowId.slice(0, 8).toUpperCase()}`}
                     </span>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 font-label text-label-md ${
-                      demoPaid
-                        ? 'bg-success-container text-on-success-container'
-                        : 'bg-warning-container text-on-warning-container'
-                    }`}
-                  >
-                    {demoPaid ? 'Đã thanh toán' : 'Chờ thanh toán'}
-                  </span>
                 </header>
 
                 {summaryLoading && !service && !windowSlot ? (
@@ -364,33 +371,26 @@ export default function PaymentPage() {
 
                 {!summaryError && (
                   <div className="border-t border-surface-container pt-gutter-sm">
-                    {demoPaid ? (
-                      <div className="flex flex-col gap-gutter-md rounded-lg bg-success-container p-gutter-md text-on-success-container">
-                        <div className="flex items-center gap-2 font-headline text-title-md">
-                          <CheckCircle2 size={20} aria-hidden="true" />
-                          <span>Đã xác nhận thanh toán (Minh họa)</span>
-                        </div>
-                        <p className="font-body text-body-sm">
-                          Giao dịch minh họa đã được ghi nhận trên giao diện (chưa gọi API tạo lịch hẹn).
-                        </p>
-                        <Link
-                          to="/portal"
-                          className="inline-flex self-start rounded-md bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary no-underline hover:bg-primary-container"
-                        >
-                          Về Cổng bệnh nhân
-                        </Link>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={summaryLoading}
-                        onClick={() => setDemoPaid(true)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-gutter-lg py-3 font-label text-label-lg text-on-primary transition-colors duration-state-change enabled:hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        <ShieldCheck size={20} aria-hidden="true" />
-                        <span>Xác nhận thanh toán (Minh họa)</span>
-                      </button>
+                    {submitError && (
+                      <p role="alert" className="mb-gutter-sm rounded-md bg-error-container p-3 font-body text-body-sm text-on-error-container">
+                        {submitError}
+                      </p>
                     )}
+                    <button
+                      type="button"
+                      disabled={summaryLoading || submitting}
+                      onClick={() => void handleConfirm()}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-gutter-lg py-3 font-label text-label-lg text-on-primary transition-colors duration-state-change enabled:hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <ShieldCheck size={20} aria-hidden="true" />
+                      <span>
+                        {submitting
+                          ? 'Đang xử lý…'
+                          : paymentMethod === 'ONLINE'
+                            ? 'Xác nhận đặt lịch và thanh toán'
+                            : 'Xác nhận đặt lịch (thanh toán tại quầy)'}
+                      </span>
+                    </button>
                   </div>
                 )}
               </article>

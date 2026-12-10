@@ -57,6 +57,7 @@ public class BookingService implements IBookingService {
 
     private final HospitalPolicyRepository policyRepository;
     private final HospitalAccess hospitalAccess;
+    private final com.carepath.contracts.IPaymentWalletService paymentService;
 
     @Override
     @Transactional
@@ -215,6 +216,7 @@ public class BookingService implements IBookingService {
         appointment.setCancelReason(reason);
         appointment.setCancelledAt(cancelledAt.withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime());
         recordStatusHistory(appointment, AppointmentStatus.BOOKED, actorId, reason);
+        paymentService.settlePaymentsOnCancel(appointment.getId());
 
         return toBookingResponse(appointment);
     }
@@ -253,6 +255,7 @@ public class BookingService implements IBookingService {
         oldCounter.setBookedCount(oldCounter.getBookedCount() - 1);
         oldAppointment.setStatus(AppointmentStatus.RESCHEDULED);
         oldAppointment.setSupersededBy(newAppointment);
+        paymentService.movePayments(oldAppointment.getId(), newAppointment.getId());
         recordStatusHistory(oldAppointment, AppointmentStatus.BOOKED, accountId, null);
         recordStatusHistory(newAppointment, null, accountId, null);
         return toBookingResponse(newAppointment);

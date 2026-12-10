@@ -55,4 +55,6 @@ export type HospitalDispatchItem = {
   queueEntryId: string | null;
   queuePosition: number | null;
   queueStatus: QueueStatus | null;
+  paymentStatus: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED' | null;
+  price: number | null;
 };

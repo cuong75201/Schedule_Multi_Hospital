@@ -23,6 +23,12 @@ public interface UserAccountRepository extends JpaRepository<UserAccountEntity, 
     @Query("select a from UserAccountEntity a where a.id = :id")
     Optional<UserAccountEntity> findByIdForUpdate(@Param("id") UUID id);
 
-
-    
+    @Query("""
+            select a from UserAccountEntity a left join a.patient p
+            where lower(a.username) like :q escape '!' or lower(coalesce(p.fullName, '')) like :q escape '!'
+               or lower(coalesce(p.email, '')) like :q escape '!' or lower(coalesce(p.phone, '')) like :q escape '!'
+            order by a.createdAt desc
+            """)
+    org.springframework.data.domain.Page<UserAccountEntity> search(@Param("q") String q,
+            org.springframework.data.domain.Pageable pageable);
 }

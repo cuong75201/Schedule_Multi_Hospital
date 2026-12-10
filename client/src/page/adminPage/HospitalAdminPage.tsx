@@ -1,9 +1,7 @@
 import {
-  Banknote,
   Building2,
   ClipboardList,
   Pencil,
-  ReceiptText,
   Save,
   Search,
   ShieldCheck,
@@ -15,6 +13,7 @@ import AdminActivityPanel from '@/components/admin/AdminActivityPanel';
 import DepartmentManagementPanel from '@/components/admin/DepartmentManagementPanel';
 import ScheduleManagementPanel from '@/components/admin/ScheduleManagementPanel';
 import ServiceManagementPanel from '@/components/admin/ServiceManagementPanel';
+import HospitalFinancePanel from '@/components/admin/HospitalFinancePanel';
 import StaffManagementPanel from '@/components/admin/StaffManagementPanel';
 import { useAdminContext } from '@/layout/admin/AdminLayout';
 import { useToast } from '@/context/Toast.context';
@@ -32,6 +31,7 @@ import {
   staffCheckInAppointment,
   transitionAppointmentStatus,
 } from '@/service/AppointmentService';
+import { createCounterPayment } from '@/service/PaymentService';
 import {
   getEffectiveHospitalPolicy,
   getHospitalDepartments,
@@ -66,67 +66,9 @@ const QUEUE_STATUS_BADGE: Record<AppointmentStatus, string> = {
   RESCHEDULED: 'bg-surface-container text-on-surface-variant',
 };
 
-type WalletTxKind = 'IN' | 'REFUND' | 'WITHDRAW';
-
-const WALLET_TRANSACTIONS: {
-  id: string;
-  time: string;
-  code: string;
-  description: string;
-  channel: string;
-  channelBadgeClass: string;
-  amountText: string;
-  amountClass: string;
-  kind: WalletTxKind;
-}[] = [
-  {
-    id: 'tx-9012',
-    time: '08:45 · 07/12',
-    code: 'TX-9012',
-    description: 'Thu phí khám nội · CP-8042',
-    channel: 'VNPay',
-    channelBadgeClass: 'bg-primary-soft text-on-primary-soft',
-    amountText: '+200.000đ',
-    amountClass: 'text-success',
-    kind: 'IN',
-  },
-  {
-    id: 'tx-9011',
-    time: '08:20 · 07/12',
-    code: 'TX-9011',
-    description: 'Thu phí ECG · CP-8039',
-    channel: 'Tại quầy',
-    channelBadgeClass: 'bg-surface-container-low text-on-surface',
-    amountText: '+350.000đ',
-    amountClass: 'text-success',
-    kind: 'IN',
-  },
-  {
-    id: 'tx-9008',
-    time: '07:55 · 07/12',
-    code: 'TX-9008',
-    description: 'Hoàn tiền hủy lịch · CP-8019',
-    channel: 'VNPay',
-    channelBadgeClass: 'bg-primary-soft text-on-primary-soft',
-    amountText: '-350.000đ',
-    amountClass: 'text-error',
-    kind: 'REFUND',
-  },
-  {
-    id: 'wd-2041',
-    time: '16:30 · 05/12',
-    code: 'WD-2041',
-    description: 'Rút tiền về TK Vietcombank *2201',
-    channel: 'Ngân hàng',
-    channelBadgeClass: 'bg-surface-container-low text-on-surface',
-    amountText: '-20.000.000đ',
-    amountClass: 'text-on-surface-variant',
-    kind: 'WITHDRAW',
-  },
-];
 
 export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
-  const { hospitalId, hospital, onHospitalUpdated } = useAdminContext();
+  const { hospitalId, hospital, role, onHospitalUpdated } = useAdminContext();
   const { showToast } = useToast();
   const { execute } = useCallApi({ showErrorToast: false });
   const { execute: executeMutation } = useCallApi({ showErrorToast: true });
@@ -166,7 +108,6 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   const [priorityOnly, setPriorityOnly] = useState(false);
   const [timeSlotFilter, setTimeSlotFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [walletTxFilter, setWalletTxFilter] = useState<'ALL' | WalletTxKind>('ALL');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -596,6 +537,31 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                               >
                                 {item.priorityFlag ? 'Bỏ ưu tiên' : 'Ưu tiên'}
                               </button>
+                            )}
+                            {['CHECKED_IN', 'WAITING', 'IN_PROGRESS', 'COMPLETED'].includes(item.status) &&
+                              !!item.price &&
+                              (item.paymentStatus === null ||
+                                item.paymentStatus === 'FAILED' ||
+                                item.paymentStatus === 'REFUNDED') && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void runDispatchAction(
+                                      item.appointmentId,
+                                      () => executeMutation(() => createCounterPayment(hospitalId, item.appointmentId)),
+                                      `Đã ghi nhận thu tiền mặt cho ${item.bookingCode}.`,
+                                    )
+                                  }
+                                  className="px-2.5 py-1.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50"
+                                >
+                                  Thu tiền mặt
+                                </button>
+                              )}
+                            {item.paymentStatus === 'SUCCESS' && (
+                              <span className="px-2 py-0.5 rounded bg-success-container text-on-success-container font-label text-label-sm">
+                                Đã thanh toán
+                              </span>
                             )}
                             {item.status === 'IN_PROGRESS' && (
                               <button
@@ -1223,248 +1189,7 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   }
 
   if (section === 'finance') {
-    const visibleTransactions =
-      walletTxFilter === 'ALL'
-        ? WALLET_TRANSACTIONS
-        : WALLET_TRANSACTIONS.filter((tx) => tx.kind === walletTxFilter);
-
-    return (
-      <section className="flex flex-col gap-gutter-lg">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-headline text-headline-md text-on-surface">
-              Tài chính, Ví bệnh viện &amp; Hóa đơn nền tảng
-            </h1>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Theo dõi doanh thu VNPay &amp; tại quầy, biến động ví (WalletTransaction), yêu cầu rút tiền và hóa đơn tháng.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors duration-state-change cursor-pointer"
-            >
-              <ReceiptText size={18} className="text-primary" aria-hidden="true" />
-              <span>Hoàn tiền giao dịch</span>
-            </button>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors duration-state-change cursor-pointer"
-            >
-              <Banknote size={18} aria-hidden="true" />
-              <span>Tạo yêu cầu rút tiền</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
-          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Số dư ví (HospitalWallet)</span>
-            <span className="font-mono text-headline-md text-primary tabular-nums">48.500.000đ</span>
-            <span className="font-body text-body-sm text-success">Sẵn sàng rút về tài khoản</span>
-          </div>
-
-          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Doanh thu Online (VNPay)</span>
-            <span className="font-mono text-headline-md text-on-surface tabular-nums">85.950.000đ</span>
-            <span className="font-body text-body-sm text-on-surface-variant">68% tổng doanh thu tháng</span>
-          </div>
-
-          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Doanh thu Tại quầy</span>
-            <span className="font-mono text-headline-md text-on-surface tabular-nums">40.450.000đ</span>
-            <span className="font-body text-body-sm text-on-surface-variant">32% tổng doanh thu tháng</span>
-          </div>
-
-          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Hóa đơn tháng (MonthlyInvoice)</span>
-            <span className="font-mono text-headline-md text-on-surface tabular-nums">3.792.000đ</span>
-            <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm self-start">
-              Chờ đối soát · Hạn 10/12
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-          <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col">
-              <div className="p-gutter-md border-b border-surface-container flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
-                <div className="flex flex-col">
-                  <h2 className="font-headline text-title-md text-on-surface">
-                    Biến động số dư ví (WalletTransaction)
-                  </h2>
-                  <span className="font-body text-body-sm text-on-surface-variant">
-                    Ghi nhận thu phí khám, hoàn tiền và rút tiền theo thời gian thực
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc loại giao dịch">
-                  {(
-                    [
-                      { key: 'ALL', label: 'Tất cả' },
-                      { key: 'IN', label: 'Thu phí' },
-                      { key: 'REFUND', label: 'Hoàn tiền' },
-                      { key: 'WITHDRAW', label: 'Rút tiền' },
-                    ] as const
-                  ).map((chip) => (
-                    <button
-                      key={chip.key}
-                      type="button"
-                      onClick={() => setWalletTxFilter(chip.key)}
-                      className={`px-3 py-1 rounded-full font-label text-label-sm transition-colors cursor-pointer ${
-                        walletTxFilter === chip.key
-                          ? 'bg-primary text-on-primary'
-                          : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-surface-container-low border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
-                      <th className="py-3 px-4">Thời gian / Mã</th>
-                      <th className="py-3 px-4">Nội dung giao dịch</th>
-                      <th className="py-3 px-4">Kênh</th>
-                      <th className="py-3 px-4 text-right">Số tiền</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-surface-container font-body text-body-sm">
-                    {visibleTransactions.map((tx) => (
-                      <tr key={tx.id}>
-                        <td className="py-3 px-4">
-                          <div className="flex flex-col">
-                            <span className="font-mono text-mono-sm text-on-surface">{tx.time}</span>
-                            <span className="font-mono text-mono-sm text-on-surface-variant">{tx.code}</span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">{tx.description}</td>
-                        <td className="py-3 px-4">
-                          <span className={`px-2 py-0.5 rounded font-label text-label-sm ${tx.channelBadgeClass}`}>
-                            {tx.channel}
-                          </span>
-                        </td>
-                        <td className={`py-3 px-4 text-right font-mono tabular-nums ${tx.amountClass}`}>
-                          {tx.amountText}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-headline text-title-md text-on-surface">
-                  Yêu cầu rút tiền gần đây (WithdrawalRequest)
-                </h2>
-                <span className="font-body text-body-sm text-on-surface-variant">2 yêu cầu</span>
-              </div>
-
-              <div className="rounded-lg border border-surface-container p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex flex-col">
-                  <span className="font-label text-label-md text-on-surface">WD-2045 · Chờ duyệt giải ngân</span>
-                  <span className="font-body text-body-sm text-on-surface-variant">
-                    Vietcombank · STK 1029 8844 2201 · Tạo lúc 09:10 07/12
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-mono-md text-on-surface tabular-nums">15.000.000đ</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-                    PENDING
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-surface-container p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex flex-col">
-                  <span className="font-label text-label-md text-on-surface">WD-2041 · Đã chuyển khoản</span>
-                  <span className="font-body text-body-sm text-on-surface-variant">
-                    Vietcombank · STK 1029 8844 2201 · Hoàn tất 05/12
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-mono-md text-on-surface tabular-nums">20.000.000đ</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
-                    COMPLETED
-                  </span>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div className="lg:col-span-5 flex flex-col gap-gutter-lg">
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-headline text-title-md text-on-surface">Cổng thanh toán Merchant</h2>
-                <button type="button" className="font-label text-label-sm text-primary hover:underline cursor-pointer">
-                  Thêm cổng
-                </button>
-              </div>
-
-              <div className="rounded-lg bg-surface-container-low p-3 flex items-center justify-between gap-2">
-                <div className="flex flex-col">
-                  <span className="font-label text-label-md text-on-surface">Ví VNPay / VNPAY-QR</span>
-                  <span className="font-mono text-mono-sm text-on-surface-variant">
-                    TMN_CODE: {hospital?.code ?? 'ANSINH01'}
-                  </span>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
-                  ACTIVE
-                </span>
-              </div>
-
-              <div className="rounded-lg bg-surface-container-low p-3 flex items-center justify-between gap-2">
-                <div className="flex flex-col">
-                  <span className="font-label text-label-md text-on-surface">Thanh toán tại quầy</span>
-                  <span className="font-body text-body-sm text-on-surface-variant">
-                    Đối soát tự động theo ca tiếp nhận
-                  </span>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
-                  ACTIVE
-                </span>
-              </div>
-            </section>
-
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-headline text-title-md text-on-surface">Hóa đơn tháng</h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-                  Chờ thanh toán
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-2 font-body text-body-sm">
-                <div className="flex justify-between">
-                  <span className="text-on-surface-variant">Kỳ đối soát</span>
-                  <span className="font-mono text-on-surface">11/2026</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-on-surface-variant">Tổng lượt đặt lịch hợp lệ</span>
-                  <span className="font-mono text-on-surface tabular-nums">1.264 lượt</span>
-                </div>
-                <div className="flex justify-between pt-2 border-t border-surface-container">
-                  <span className="font-label text-label-md text-on-surface">Phí nền tảng (3%)</span>
-                  <span className="font-mono text-title-md text-primary tabular-nums">3.792.000đ</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="w-full py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors duration-state-change cursor-pointer"
-              >
-                Thanh toán hóa đơn 3.792.000đ
-              </button>
-            </section>
-          </div>
-        </div>
-      </section>
-    );
+    return <HospitalFinancePanel hospitalId={hospitalId} role={role} />;
   }
 
   return <AdminActivityPanel hospitalId={hospitalId} />;

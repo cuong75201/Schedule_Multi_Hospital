@@ -27,6 +27,9 @@ export interface UpdateProfilePayload {
 export const loginAccount = (payload: LoginPayload, signal?: AbortSignal) =>
   api.post<LoginResponse, LoginPayload>('/auth/login', payload, { signal });
 
+export const loginAdmin = (payload: LoginPayload, signal?: AbortSignal) =>
+  api.post<LoginResponse, LoginPayload>('/auth/login-admin', payload, { signal });
+
 export const loginWithGoogle = (idToken: string, signal?: AbortSignal) =>
   api.post<LoginResponse, { idToken: string }>('/auth/google', { idToken }, { signal });
 

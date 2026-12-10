@@ -4,12 +4,25 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import UserLayout from "./layout/user/UserLayout";
 import AdminLayout from "./layout/admin/AdminLayout";
 import HospitalAdminPage from "./page/adminPage/HospitalAdminPage";
+import PlatformAdminLayout from "./layout/platform/PlatformAdminLayout";
+import PlatformLoginPage from "./page/platformPage/PlatformLoginPage";
+import PlatformOverviewPage from "./page/platformPage/PlatformOverviewPage";
+import PlatformHospitalsPage from "./page/platformPage/PlatformHospitalsPage";
+import PlatformWalletsPage from "./page/platformPage/PlatformWalletsPage";
+import PlatformAccountsPage from "./page/platformPage/PlatformAccountsPage";
+import PlatformPaymentsPage from "./page/platformPage/PlatformPaymentsPage";
+import PlatformWithdrawalsPage from "./page/platformPage/PlatformWithdrawalsPage";
+import PlatformFeeTiersPage from "./page/platformPage/PlatformFeeTiersPage";
+import PlatformInvoicesPage from "./page/platformPage/PlatformInvoicesPage";
+import PlatformHospitalStaffPage from "./page/platformPage/PlatformHospitalStaffPage";
 import UserHomePage from "./page/userPage/HomePage";
 import HospitalPage from "./page/userPage/HospitalPage";
 import HospitalPortalPage from "./page/userPage/HospitalPortalPage";
 import LoginPage from "./page/userPage/LoginPage";
 import PatientPortalPage from "./page/userPage/PatientPortalPage";
 import PaymentPage from "./page/userPage/PaymentPage";
+import MockGatewayPage from "./page/userPage/MockGatewayPage";
+import VnpayReturnPage from "./page/userPage/VnpayReturnPage";
 import RegisterPage from "./page/userPage/RegisterPage";
 import ServicesPage from "./page/userPage/ServicesPage";
 import { StrictMode, Suspense } from "react";
@@ -61,9 +74,36 @@ const router = createBrowserRouter([
         Component: PaymentPage,
       },
       {
+        path: "payment/mock-gateway",
+        Component: MockGatewayPage,
+      },
+      {
+        path: "payment/vnpay-return",
+        Component: VnpayReturnPage,
+      },
+      {
         path: "*",
         Component: NotFound,
       },
+    ],
+  },
+  {
+    path: "/platform-admin/login",
+    Component: PlatformLoginPage,
+  },
+  {
+    path: "/platform-admin",
+    Component: PlatformAdminLayout,
+    children: [
+      { index: true, Component: PlatformOverviewPage },
+      { path: "hospitals", Component: PlatformHospitalsPage },
+      { path: "hospitals/:hospitalId/staff", Component: PlatformHospitalStaffPage },
+      { path: "accounts", Component: PlatformAccountsPage },
+      { path: "payments", Component: PlatformPaymentsPage },
+      { path: "wallets", Component: PlatformWalletsPage },
+      { path: "withdrawals", Component: PlatformWithdrawalsPage },
+      { path: "fee-tiers", Component: PlatformFeeTiersPage },
+      { path: "invoices", Component: PlatformInvoicesPage },
     ],
   },
   {

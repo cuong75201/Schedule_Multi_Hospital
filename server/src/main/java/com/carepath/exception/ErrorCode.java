@@ -55,6 +55,21 @@ public enum ErrorCode {
     GOOGLE_EMAIL_CHANGE_NOT_ALLOWED(1042, "Google-authenticated accounts cannot change email", HttpStatus.BAD_REQUEST),
     SELF_STAFF_DEACTIVATION_NOT_ALLOWED(1043, "You cannot deactivate your own hospital assignment", HttpStatus.CONFLICT),
     LAST_HOSPITAL_ADMIN_NOT_ALLOWED(1044, "At least one active hospital admin account must remain", HttpStatus.CONFLICT),
+    PAYMENT_NOT_FOUND(1045, "Payment not found", HttpStatus.NOT_FOUND),
+    PAYMENT_NOT_ALLOWED(1046, "This appointment cannot be paid right now", HttpStatus.CONFLICT),
+    INVALID_WEBHOOK_SIGNATURE(1047, "Invalid webhook signature", HttpStatus.UNAUTHORIZED),
+    MOCK_GATEWAY_DISABLED(1048, "Mock payment gateway is disabled", HttpStatus.NOT_FOUND),
+    INSUFFICIENT_WALLET_BALANCE(1049, "The wallet balance is not enough", HttpStatus.CONFLICT),
+    FEE_TIER_NOT_CONFIGURED(1050, "No fee tier covers this revenue; configure fee tiers first", HttpStatus.CONFLICT),
+    INVOICE_ALREADY_EXISTS(1051, "An invoice already exists for this hospital and month", HttpStatus.CONFLICT),
+    INVALID_FEE_TIERS(1052, "Fee tiers must start at 0, be contiguous, end open-ended and use rates between 0 and 100", HttpStatus.BAD_REQUEST),
+    WITHDRAWAL_NOT_FOUND(1053, "Withdrawal request not found", HttpStatus.NOT_FOUND),
+    INVALID_WITHDRAWAL_STATE(1054, "The withdrawal request cannot move to the requested status", HttpStatus.CONFLICT),
+    WALLET_LOCKED(1055, "Withdrawals are locked for this wallet", HttpStatus.CONFLICT),
+    INVOICE_NOT_FOUND(1056, "Invoice not found", HttpStatus.NOT_FOUND),
+    INVALID_INVOICE_STATE(1057, "The invoice cannot move to the requested status", HttpStatus.CONFLICT),
+    CANNOT_MODIFY_OWN_ACCOUNT(1058, "You cannot change the status of your own account", HttpStatus.CONFLICT),
+    VNPAY_NOT_CONFIGURED(1059, "VNPay is not configured", HttpStatus.SERVICE_UNAVAILABLE),
     ;
 
     private final int code;
