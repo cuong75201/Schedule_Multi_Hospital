@@ -60,5 +60,20 @@ public interface HospitalStaffRepository extends JpaRepository<HospitalStaffEnti
     boolean existsByHospital_IdAndUserAccount_IdAndStatus(
             UUID hospitalId, UUID accountId, EntityStatus status);
 
+    @Query("""
+            select count(hs)
+            from HospitalStaffEntity hs
+            where hs.hospital.id = :hospitalId
+              and hs.role = :role
+              and hs.status = :staffStatus
+              and hs.userAccount is not null
+              and hs.userAccount.status = :accountStatus
+            """)
+    long countActiveAccountsByHospitalAndRole(
+            @Param("hospitalId") UUID hospitalId,
+            @Param("role") StaffRole role,
+            @Param("staffStatus") EntityStatus staffStatus,
+            @Param("accountStatus") EntityStatus accountStatus);
+
     List<HospitalStaffEntity> findAllByHospital_IdAndRole(UUID hospitalId, StaffRole role);
 }

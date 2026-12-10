@@ -20,6 +20,61 @@ export type CreateDoctorSchedulePayload = {
 export const createDoctor = (payload: CreateDoctorPayload, signal?: AbortSignal) =>
   api.post<Doctor, CreateDoctorPayload>("/doctors", payload, { signal });
 
+export const getHospitalDoctors = (
+  hospitalId: string,
+  signal?: AbortSignal,
+  includeInactive = false,
+) =>
+  api.get<Doctor[]>(`/hospitals/${encodeURIComponent(hospitalId)}/doctors`, {
+    params: includeInactive ? { includeInactive: true } : undefined,
+    signal,
+  });
+
+export const createHospitalDoctor = (
+  hospitalId: string,
+  payload: CreateDoctorPayload,
+  signal?: AbortSignal,
+) =>
+  api.post<Doctor, CreateDoctorPayload>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/doctors`,
+    payload,
+    { signal },
+  );
+
+export const updateHospitalDoctor = (
+  hospitalId: string,
+  doctorId: string,
+  payload: CreateDoctorPayload,
+  signal?: AbortSignal,
+) =>
+  api.patch<Doctor>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/doctors/${encodeURIComponent(doctorId)}`,
+    payload,
+    { signal },
+  );
+
+export const deactivateHospitalDoctor = (
+  hospitalId: string,
+  doctorId: string,
+  signal?: AbortSignal,
+) =>
+  api.patch<void>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/doctors/${encodeURIComponent(doctorId)}/deactivate`,
+    undefined,
+    { signal },
+  );
+
+export const activateHospitalDoctor = (
+  hospitalId: string,
+  doctorId: string,
+  signal?: AbortSignal,
+) =>
+  api.patch<void>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/doctors/${encodeURIComponent(doctorId)}/activate`,
+    undefined,
+    { signal },
+  );
+
 export const attachDoctorToHospital = (
   hospitalId: string,
   doctorId: string,
@@ -51,6 +106,18 @@ export const createDoctorSchedule = (
 ) =>
   api.post<DoctorSchedule, CreateDoctorSchedulePayload>(
     `/hospitals/${encodeURIComponent(hospitalId)}/doctors/${encodeURIComponent(doctorId)}/schedules`,
+    payload,
+    { signal },
+  );
+
+export const updateDoctorSchedule = (
+  hospitalId: string,
+  scheduleId: string,
+  payload: CreateDoctorSchedulePayload,
+  signal?: AbortSignal,
+) =>
+  api.put<DoctorSchedule, CreateDoctorSchedulePayload>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/schedules/${encodeURIComponent(scheduleId)}`,
     payload,
     { signal },
   );

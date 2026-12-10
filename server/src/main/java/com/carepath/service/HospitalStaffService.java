@@ -2,12 +2,19 @@ package com.carepath.service;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carepath.configuration.CurrentUser;
 import com.carepath.contracts.IHospitalStaffService;
+import com.carepath.dto.request.RegisterRequest;
+import com.carepath.dto.response.RegisterResponse;
 import com.carepath.entities.HospitalEntity;
 import com.carepath.entities.HospitalStaffEntity;
 import com.carepath.entities.UserAccountEntity;
@@ -24,18 +31,19 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class HospitalStaffService implements IHospitalStaffService {
+    private final AccountService accountService;
     private final HospitalStaffRepository staffRepository;
     private final HospitalRepository hospitalRepository;
     private final UserAccountRepository userAccountRepository;
+    private final AdminAuditLogger adminAuditLogger;
 
     @Override
     @Transactional
-    public HospitalStaff addStaff(String hospitalId, String fullName, String role, String userAccountId) {
+    public HospitalStaff addStaff(String hospitalId, String fullName, String userAccountId) {
         UUID parsedHospitalId = parseUuid(hospitalId);
         if (fullName == null || fullName.isBlank()) {
             throw new AppException(ErrorCode.INVALID_KEY);
         }
-        StaffRole parsedRole = parseRole(role);
 
         HospitalEntity hospital = hospitalRepository.findById(parsedHospitalId)
                 .orElseThrow(() -> new AppException(ErrorCode.HOSPITAL_NOT_FOUND));
@@ -55,11 +63,43 @@ public class HospitalStaffService implements IHospitalStaffService {
                 .hospital(hospital)
                 .userAccount(userAccount)
                 .fullName(fullName.strip())
-                .role(parsedRole)
+                .role(StaffRole.STAFF)
                 .status(EntityStatus.ACTIVE)
                 .build();
 
-        return toDto(staffRepository.save(entity));
+        HospitalStaffEntity saved = staffRepository.save(entity);
+        adminAuditLogger.log(parsedHospitalId, "CREATE", "HospitalStaff", saved.getId().toString(), null,
+                Map.of("fullName", saved.getFullName(), "role", StaffRole.STAFF.name()));
+        return toDto(saved);
+    }
+
+    @Override
+    @Transactional
+    public HospitalStaff updateStaff(String hospitalId, String staffId, String fullName) {
+        UUID parsedHospitalId = parseUuid(hospitalId);
+        if (fullName == null || fullName.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        HospitalStaffEntity staff = staffRepository.findById(parseUuid(staffId))
+                .filter(item -> item.getHospital().getId().equals(parsedHospitalId))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        Map<String, Object> oldValue = Map.of("fullName", staff.getFullName());
+        staff.setFullName(fullName.strip());
+        HospitalStaffEntity updated = staffRepository.save(staff);
+        adminAuditLogger.log(parsedHospitalId, "UPDATE", "HospitalStaff", updated.getId().toString(), oldValue,
+                Map.of("fullName", updated.getFullName()));
+        return toDto(updated);
+    }
+
+    @Override
+    @Transactional
+    public HospitalStaff createStaffAccount(String hospitalId, RegisterRequest request) {
+        UUID parsedHospitalId = parseUuid(hospitalId);
+        if (!hospitalRepository.existsById(parsedHospitalId)) {
+            throw new AppException(ErrorCode.HOSPITAL_NOT_FOUND);
+        }
+        RegisterResponse registered = accountService.createUser(request);
+        return addStaff(parsedHospitalId.toString(), request.getFullName(), registered.accountId().toString());
     }
 
     @Override
@@ -68,6 +108,7 @@ public class HospitalStaffService implements IHospitalStaffService {
         deactivateStaff(null, staffId);
     }
 
+    @Override
     @Transactional
     public void deactivateStaff(UUID expectedHospitalId, String staffId) {
         UUID parsedStaffId = parseUuid(staffId);
@@ -76,8 +117,40 @@ public class HospitalStaffService implements IHospitalStaffService {
         if (expectedHospitalId != null && !staff.getHospital().getId().equals(expectedHospitalId)) {
             throw new AppException(ErrorCode.NOT_FOUND);
         }
+        if (staff.getStatus() != EntityStatus.ACTIVE) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+        preventSelfDeactivation(staff);
+        if (staff.getRole() == StaffRole.ADMIN
+                && staff.getUserAccount() != null
+                && staff.getUserAccount().getStatus() == EntityStatus.ACTIVE
+                && staffRepository.countActiveAccountsByHospitalAndRole(
+                        staff.getHospital().getId(), StaffRole.ADMIN, EntityStatus.ACTIVE,
+                        EntityStatus.ACTIVE) <= 1) {
+            throw new AppException(ErrorCode.LAST_HOSPITAL_ADMIN_NOT_ALLOWED);
+        }
+        String oldStatus = staff.getStatus().name();
         staff.setStatus(EntityStatus.INACTIVE);
         staffRepository.save(staff);
+        adminAuditLogger.log(staff.getHospital().getId(), "DEACTIVATE", "HospitalStaff", staff.getId().toString(),
+                Map.of("status", oldStatus), Map.of("status", staff.getStatus().name()));
+    }
+
+    @Override
+    @Transactional
+    public void activateStaff(UUID hospitalId, String staffId) {
+        UUID parsedStaffId = parseUuid(staffId);
+        HospitalStaffEntity staff = staffRepository.findById(parsedStaffId)
+                .filter(item -> item.getHospital().getId().equals(hospitalId))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        if (staff.getStatus() != EntityStatus.INACTIVE) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+        String oldStatus = staff.getStatus().name();
+        staff.setStatus(EntityStatus.ACTIVE);
+        staffRepository.save(staff);
+        adminAuditLogger.log(hospitalId, "ACTIVATE", "HospitalStaff", staff.getId().toString(),
+                Map.of("status", oldStatus), Map.of("status", staff.getStatus().name()));
     }
 
     @Override
@@ -110,6 +183,19 @@ public class HospitalStaffService implements IHospitalStaffService {
             return StaffRole.valueOf(role.strip().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new AppException(ErrorCode.INVALID_KEY);
+        }
+    }
+
+    private void preventSelfDeactivation(HospitalStaffEntity staff) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (!(authentication instanceof JwtAuthenticationToken token)
+                || !"USER".equals(token.getToken().getClaimAsString("accountType"))
+                || staff.getUserAccount() == null) {
+            return;
+        }
+        UUID currentAccountId = CurrentUser.requireUserAccountId(token.getToken());
+        if (currentAccountId.equals(staff.getUserAccount().getId())) {
+            throw new AppException(ErrorCode.SELF_STAFF_DEACTIVATION_NOT_ALLOWED);
         }
     }
 

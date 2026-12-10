@@ -1,28 +1,25 @@
 import {
   Banknote,
-  Bell,
   Building2,
-  CalendarClock,
   ClipboardList,
-  Clock,
-  History,
-  Info,
   Pencil,
-  Plus,
   ReceiptText,
   Save,
   Search,
   ShieldCheck,
-  Users,
   Volume2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
+import AdminActivityPanel from '@/components/admin/AdminActivityPanel';
+import DepartmentManagementPanel from '@/components/admin/DepartmentManagementPanel';
+import ScheduleManagementPanel from '@/components/admin/ScheduleManagementPanel';
+import ServiceManagementPanel from '@/components/admin/ServiceManagementPanel';
+import StaffManagementPanel from '@/components/admin/StaffManagementPanel';
 import { useAdminContext } from '@/layout/admin/AdminLayout';
 import { useToast } from '@/context/Toast.context';
 import useCallApi from '@/hook/useCallApi';
 import type { AppointmentStatus, HospitalDispatchItem } from '@/response/AppointmentResponse';
-import type { DoctorSchedule } from '@/response/DoctorScheduleResponse';
 import type { Department, HospitalPolicy } from '@/response/HospitalDetailResponse';
 import type { Service } from '@/response/ServiceResponse';
 import {
@@ -35,9 +32,7 @@ import {
   staffCheckInAppointment,
   transitionAppointmentStatus,
 } from '@/service/AppointmentService';
-import { getHospitalSchedules } from '@/service/DoctorScheduleService';
 import {
-  createDepartment,
   getEffectiveHospitalPolicy,
   getHospitalDepartments,
   getServiceListByHospital,
@@ -70,8 +65,6 @@ const QUEUE_STATUS_BADGE: Record<AppointmentStatus, string> = {
   CANCELLED: 'bg-surface-container text-on-surface-variant',
   RESCHEDULED: 'bg-surface-container text-on-surface-variant',
 };
-
-const FORMAT_VND = new Intl.NumberFormat('vi-VN');
 
 type WalletTxKind = 'IN' | 'REFUND' | 'WITHDRAW';
 
@@ -132,14 +125,6 @@ const WALLET_TRANSACTIONS: {
   },
 ];
 
-function getTodayIsoDateTime(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}T00:00:00+07:00`;
-}
-
 export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   const { hospitalId, hospital, onHospitalUpdated } = useAdminContext();
   const { showToast } = useToast();
@@ -151,7 +136,6 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [policy, setPolicy] = useState<HospitalPolicy | null>(null);
-  const [schedules, setSchedules] = useState<DoctorSchedule[]>([]);
   const [loading, setLoading] = useState(false);
 
   const [selectedPolicyServiceId, setSelectedPolicyServiceId] = useState('');
@@ -166,11 +150,6 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   const [noShowAfterMin, setNoShowAfterMin] = useState('30');
   const [priorityPolicyEnabled, setPriorityPolicyEnabled] = useState(true);
   const [savingPolicy, setSavingPolicy] = useState(false);
-
-  const [showCreateDeptForm, setShowCreateDeptForm] = useState(false);
-  const [newDeptCode, setNewDeptCode] = useState('');
-  const [newDeptName, setNewDeptName] = useState('');
-  const [creatingDept, setCreatingDept] = useState(false);
 
   const [editingHospital, setEditingHospital] = useState(false);
   const [editHospitalName, setEditHospitalName] = useState('');
@@ -220,7 +199,8 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
           if (deptRes && !('failed' in deptRes) && deptRes.result) setDepartments(deptRes.result);
           if (svcRes && !('failed' in svcRes) && svcRes.result) setServices(svcRes.result);
         } else if (section === 'policies') {
-          const [svcRes, polRes] = await Promise.all([
+          const [deptRes, svcRes, polRes] = await Promise.all([
+            executeRef.current(() => getHospitalDepartments(hospitalId, controller.signal), controller.signal),
             executeRef.current(
               () => getServiceListByHospital(hospitalId, '0', '50', undefined, controller.signal),
               controller.signal,
@@ -230,6 +210,7 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
               controller.signal,
             ),
           ]);
+          if (deptRes && !('failed' in deptRes) && deptRes.result) setDepartments(deptRes.result);
           if (svcRes && !('failed' in svcRes) && svcRes.result) setServices(svcRes.result);
           if (polRes && !('failed' in polRes) && polRes.result) {
             const p = polRes.result;
@@ -245,12 +226,6 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
             setNoShowAfterMin(String(p.noShowAfterMin));
             setPriorityPolicyEnabled(Boolean(p.priorityPolicyEnabled));
           }
-        } else if (section === 'schedules') {
-          const schRes = await executeRef.current(
-            () => getHospitalSchedules(hospitalId, getTodayIsoDateTime(), controller.signal),
-            controller.signal,
-          );
-          if (schRes && !('failed' in schRes) && schRes.result) setSchedules(schRes.result);
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -793,31 +768,6 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
       }
     };
 
-    const handleCreateDepartment = async (e: React.FormEvent) => {
-      e.preventDefault();
-      const code = newDeptCode.trim();
-      const name = newDeptName.trim();
-      if (!code || !name) {
-        showToast('Thiếu thông tin', 'Vui lòng nhập đầy đủ mã khoa và tên chuyên khoa.', 'warning');
-        return;
-      }
-
-      setCreatingDept(true);
-      try {
-        const res = await executeMutation(() => createDepartment(hospitalId, { code, name }));
-        if (res && !('failed' in res) && res.result) {
-          const created = res.result;
-          setDepartments((prev) => [...prev, created]);
-          setNewDeptCode('');
-          setNewDeptName('');
-          setShowCreateDeptForm(false);
-          showToast('Thành công', `Đã thêm chuyên khoa ${created.name}.`, 'success');
-        }
-      } finally {
-        setCreatingDept(false);
-      }
-    };
-
     return (
       <section className="flex flex-col gap-gutter-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
@@ -949,186 +899,25 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
           </div>
         )}
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
-            <h2 className="font-headline text-title-lg text-on-surface">Danh sách chuyên khoa ({departments.length})</h2>
-            <button
-              type="button"
-              onClick={() => setShowCreateDeptForm((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer self-start"
-            >
-              <Plus size={16} aria-hidden="true" />
-              <span>Thêm chuyên khoa</span>
-            </button>
-          </div>
-
-          {showCreateDeptForm && (
-            <form
-              onSubmit={handleCreateDepartment}
-              className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-gutter-sm"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-on-surface">Mã khoa</span>
-                  <input
-                    type="text"
-                    required
-                    value={newDeptCode}
-                    onChange={(e) => setNewDeptCode(e.target.value)}
-                    placeholder="Ví dụ: NOI, TIM, SAN"
-                    className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-mono text-mono-md text-on-surface"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-on-surface">Tên chuyên khoa</span>
-                  <input
-                    type="text"
-                    required
-                    value={newDeptName}
-                    onChange={(e) => setNewDeptName(e.target.value)}
-                    placeholder="Ví dụ: Khoa Nội tổng quát"
-                    className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface"
-                  />
-                </label>
-              </div>
-              <div className="flex items-center justify-end gap-gutter-sm">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateDeptForm(false)}
-                  className="px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface hover:bg-surface-container cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingDept}
-                  className="px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container cursor-pointer disabled:opacity-50"
-                >
-                  {creatingDept ? 'Đang tạo...' : 'Tạo chuyên khoa'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {loading ? (
-            <p className="font-body text-body-md text-on-surface-variant">Đang tải danh sách chuyên khoa...</p>
-          ) : departments.length === 0 ? (
-            <p className="font-body text-body-md text-on-surface-variant">Chưa có chuyên khoa nào được khai báo.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                    <th className="py-2.5 pr-4">Mã khoa</th>
-                    <th className="py-2.5 pr-4">Tên chuyên khoa</th>
-                    <th className="py-2.5">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-surface-container">
-                  {departments.map((dept) => (
-                    <tr key={dept.id} className="font-body text-body-md">
-                      <td className="py-3 pr-4 font-mono text-mono-sm text-primary">{dept.code}</td>
-                      <td className="py-3 pr-4 text-on-surface font-medium">{dept.name}</td>
-                      <td className="py-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
-                            dept.status === 'ACTIVE'
-                              ? 'bg-success-container text-on-success-container'
-                              : 'bg-surface-container text-on-surface-variant'
-                          }`}
-                        >
-                          {dept.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <DepartmentManagementPanel
+          hospitalId={hospitalId}
+          departments={departments}
+          loading={loading}
+          onDepartmentsChange={setDepartments}
+        />
       </section>
     );
   }
 
   if (section === 'services') {
-    const departmentMap = new Map(departments.map((d) => [d.id, d.name]));
-
     return (
-      <section className="flex flex-col gap-gutter-lg">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-headline text-headline-md text-on-surface">Dịch vụ khám &amp; Bảng giá</h1>
-            <p className="font-body text-body-md text-on-surface-variant">
-              Danh mục dịch vụ y tế, thời lượng khám, đơn giá và yêu cầu chọn bác sĩ.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer self-start"
-          >
-            <Plus size={16} aria-hidden="true" />
-            <span>Thêm dịch vụ</span>
-          </button>
-        </div>
-
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg">
-          {loading ? (
-            <p className="font-body text-body-md text-on-surface-variant">Đang tải danh sách dịch vụ...</p>
-          ) : services.length === 0 ? (
-            <p className="font-body text-body-md text-on-surface-variant">Bệnh viện chưa có dịch vụ nào.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                    <th className="py-2.5 pr-4">Mã</th>
-                    <th className="py-2.5 pr-4">Tên dịch vụ</th>
-                    <th className="py-2.5 pr-4">Chuyên khoa</th>
-                    <th className="py-2.5 pr-4">Thời lượng</th>
-                    <th className="py-2.5 pr-4">Đơn giá</th>
-                    <th className="py-2.5 pr-4">Chọn bác sĩ</th>
-                    <th className="py-2.5">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-surface-container">
-                  {services.map((service) => (
-                    <tr key={service.id} className="font-body text-body-md">
-                      <td className="py-3 pr-4 font-mono text-mono-sm text-primary">{service.code}</td>
-                      <td className="py-3 pr-4 font-medium text-on-surface">{service.name}</td>
-                      <td className="py-3 pr-4 text-on-surface-variant">
-                        {service.departmentId ? departmentMap.get(service.departmentId) ?? '—' : 'Chung'}
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-mono-sm">
-                        {service.durationMin ? `${service.durationMin} phút` : '—'}
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-mono-sm text-on-surface">
-                        {service.price != null ? `${FORMAT_VND.format(service.price)} đ` : 'Liên hệ'}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span className="font-label text-label-sm text-on-surface-variant">
-                          {service.requiresDoctorSelection ? 'Bắt buộc' : 'Tự động'}
-                        </span>
-                      </td>
-                      <td className="py-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
-                            service.status === 'ACTIVE'
-                              ? 'bg-success-container text-on-success-container'
-                              : 'bg-surface-container text-on-surface-variant'
-                          }`}
-                        >
-                          {service.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
+      <ServiceManagementPanel
+        hospitalId={hospitalId}
+        departments={departments}
+        services={services}
+        loading={loading}
+        onServicesChange={setServices}
+      />
     );
   }
 
@@ -1186,7 +975,7 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
             </div>
 
             <div className="flex items-center gap-2 min-w-0 sm:w-80">
-              <span className="font-label text-label-sm text-on-surface-variant shrink-0">Áp dụng cho:</span>
+              <span className="font-label text-label-sm text-on-surface-variant shrink-0">Áp dụng cho dịch vụ:</span>
               <SelectDropdown
                 value={selectedPolicyServiceId}
                 onChange={setSelectedPolicyServiceId}
@@ -1196,12 +985,15 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
                   { value: '', label: 'Mặc định toàn bệnh viện' },
                   ...services.map((svc) => ({
                     value: svc.id,
-                    label: `${svc.code} — ${svc.name}`,
+                    label: `${svc.code} - ${svc.name}`,
                   })),
                 ]}
               />
             </div>
           </div>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Chính sách riêng áp dụng theo dịch vụ; khoa mới sẽ xuất hiện khi có dịch vụ thuộc khoa đó. Chính sách theo khoa chưa thuộc schema hiện tại.
+          </p>
 
           <div className="flex flex-col gap-gutter-sm">
             <h2 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider">
@@ -1418,129 +1210,15 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
   }
 
   if (section === 'staff') {
-    return (
-      <section className="flex flex-col gap-gutter-lg">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-headline text-headline-md text-on-surface">Nhân sự &amp; Bác sĩ</h1>
-            <p className="font-body text-body-md text-on-surface-variant">
-              Quản lý quyền ADMIN / STAFF và hồ sơ bác sĩ trực thuộc {hospitalName}.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer self-start"
-          >
-            <Users size={16} aria-hidden="true" />
-            <span>Thêm nhân sự</span>
-          </button>
-        </div>
-
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex items-start gap-3">
-          <Info size={18} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="font-body text-body-md text-on-surface-variant">
-            Danh sách nhân sự và gán bác sĩ theo chuyên khoa sẽ được đồng bộ từ endpoint{' '}
-            <code className="font-mono text-mono-sm text-on-surface">/api/hospitals/{hospitalId}/staff</code>.
-          </p>
-        </div>
-      </section>
-    );
+    return <StaffManagementPanel hospitalId={hospitalId} hospitalName={hospitalName} />;
   }
 
   if (section === 'schedules') {
-    const tz = hospital?.timezone ?? 'Asia/Ho_Chi_Minh';
-    const timeFmt = new Intl.DateTimeFormat('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-      timeZone: tz,
-    });
-    const dateFmt = new Intl.DateTimeFormat('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      timeZone: tz,
-    });
-    const formatScheduleTime = (value: string) => {
-      const parsed = new Date(value.split('[')[0]);
-      return Number.isNaN(parsed.getTime()) ? value : timeFmt.format(parsed);
-    };
-    const formatScheduleDate = (value: string) => {
-      const parsed = new Date(value.split('[')[0]);
-      return Number.isNaN(parsed.getTime()) ? '' : dateFmt.format(parsed);
-    };
-    const shiftLabelMap = {
-      MORNING: 'Ca sáng (MORNING)',
-      AFTERNOON: 'Ca chiều (AFTERNOON)',
-      EVENING: 'Ca tối (EVENING)',
-    } as const;
-
     return (
-      <section className="flex flex-col gap-gutter-lg">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-headline-md text-on-surface">Lịch trực &amp; Khung giờ tiếp nhận</h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Ca trực bác sĩ và cấu hình sức chứa theo khung giờ hôm nay.
-          </p>
-        </div>
-
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg">
-          {loading ? (
-            <p className="font-body text-body-md text-on-surface-variant">Đang tải lịch trực...</p>
-          ) : schedules.length === 0 ? (
-            <div className="flex items-center gap-3 text-on-surface-variant">
-              <CalendarClock size={18} className="text-primary shrink-0" aria-hidden="true" />
-              <p className="font-body text-body-md">Chưa có ca trực nào được ghi nhận cho ngày hôm nay.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                    <th className="py-2.5 pr-4">Bác sĩ</th>
-                    <th className="py-2.5 pr-4">Ca trực</th>
-                    <th className="py-2.5 pr-4">Khung giờ</th>
-                    <th className="py-2.5">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-surface-container">
-                  {schedules.map((sch) => {
-                    const dateLabel = formatScheduleDate(sch.startTime);
-                    return (
-                      <tr key={sch.id} className="font-body text-body-md">
-                        <td className="py-3 pr-4 font-mono text-mono-sm text-on-surface">{sch.doctorId}</td>
-                        <td className="py-3 pr-4 font-label text-label-md">
-                          {shiftLabelMap[sch.shift] ?? sch.shift}
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-mono-sm">
-                          <span className="inline-flex items-center gap-1.5 tabular-nums">
-                            <Clock size={14} aria-hidden="true" />
-                            <span>
-                              {formatScheduleTime(sch.startTime)} – {formatScheduleTime(sch.endTime)}
-                              {dateLabel ? ` · ${dateLabel}` : ''}
-                            </span>
-                          </span>
-                        </td>
-                        <td className="py-3">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
-                              sch.status === 'ACTIVE'
-                                ? 'bg-success-container text-on-success-container'
-                                : 'bg-warning-container text-on-warning-container'
-                            }`}
-                          >
-                            {sch.status}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
+      <ScheduleManagementPanel
+        hospitalId={hospitalId}
+        timezone={hospital?.timezone ?? 'Asia/Ho_Chi_Minh'}
+      />
     );
   }
 
@@ -1789,27 +1467,5 @@ export default function HospitalAdminPage({ section }: HospitalAdminPageProps) {
     );
   }
 
-  return (
-    <section className="flex flex-col gap-gutter-lg">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-headline text-headline-md text-on-surface">Kiểm toán &amp; Thông báo</h1>
-        <p className="font-body text-body-md text-on-surface-variant">
-          Nhật ký thao tác quản trị và trạng thái gửi thông báo tới bệnh nhân.
-        </p>
-      </div>
-
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-        <div className="flex items-center gap-2 text-on-surface font-headline text-title-md">
-          <History size={18} className="text-primary" aria-hidden="true" />
-          <span>Nhật ký hệ thống (Audit Log)</span>
-        </div>
-        <div className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md flex items-center gap-3 text-on-surface-variant">
-          <Bell size={18} className="text-primary shrink-0" aria-hidden="true" />
-          <p className="font-body text-body-md">
-            Chưa có bản ghi kiểm toán mới trong phiên làm việc hiện tại cho {hospitalName}.
-          </p>
-        </div>
-      </div>
-    </section>
-  );
+  return <AdminActivityPanel hospitalId={hospitalId} />;
 }

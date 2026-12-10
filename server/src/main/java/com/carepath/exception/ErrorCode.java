@@ -53,6 +53,8 @@ public enum ErrorCode {
     CONFLICT(409, "DATA CONFLICT", HttpStatus.CONFLICT),
     INVALID_HOSPITAL_DATA(1041, "Invalid hospital data", HttpStatus.BAD_REQUEST),
     GOOGLE_EMAIL_CHANGE_NOT_ALLOWED(1042, "Google-authenticated accounts cannot change email", HttpStatus.BAD_REQUEST),
+    SELF_STAFF_DEACTIVATION_NOT_ALLOWED(1043, "You cannot deactivate your own hospital assignment", HttpStatus.CONFLICT),
+    LAST_HOSPITAL_ADMIN_NOT_ALLOWED(1044, "At least one active hospital admin account must remain", HttpStatus.CONFLICT),
     ;
 
     private final int code;

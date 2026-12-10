@@ -33,6 +33,29 @@ public interface IDoctorSchedulingService {
             String email      // Có thể null
     );
 
+    Doctor createDoctorForHospital(
+            UUID hospitalId,
+            String fullName,
+            String licenseNo,
+            String phone,
+            String email);
+
+    List<Doctor> getDoctorsByHospital(UUID hospitalId);
+
+    List<Doctor> getDoctorsByHospital(UUID hospitalId, boolean includeInactive);
+
+    Doctor updateDoctorForHospital(
+            UUID hospitalId,
+            UUID doctorId,
+            String fullName,
+            String licenseNo,
+            String phone,
+            String email);
+
+    void deactivateDoctorForHospital(UUID hospitalId, UUID doctorId);
+
+    void activateDoctorForHospital(UUID hospitalId, UUID doctorId);
+
     /**
      * Gắn kết bác sĩ vào công tác tại một bệnh viện cụ thể
      * @param doctorId
@@ -78,6 +101,15 @@ public interface IDoctorSchedulingService {
             ZonedDateTime endTime
     );
 
+    DoctorSchedule updateDoctorSchedule(
+            UUID hospitalId,
+            UUID scheduleId,
+            UUID departmentId,
+            ZonedDateTime scheduleDate,
+            Shift shift,
+            ZonedDateTime startTime,
+            ZonedDateTime endTime);
+
     /**
      * Đánh dấu ca làm việc của bác sĩ chuyển sang trạng thái nghỉ (LEAVE) kèm lý do (ghi AuditLog).
      * @param scheduleId
@@ -85,6 +117,7 @@ public interface IDoctorSchedulingService {
      * @return DoctorSchedule
      */
     DoctorSchedule setScheduleLeave(
+            UUID hospitalId,
             UUID scheduleId,
             String reason
     );

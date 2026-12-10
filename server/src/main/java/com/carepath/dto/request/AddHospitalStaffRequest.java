@@ -8,9 +8,6 @@ public record AddHospitalStaffRequest(
         @Size(max = 255, message = "Họ tên tối đa 255 ký tự")
         String fullName,
 
-        @NotBlank(message = "Vai trò không được để trống")
-        String role,
-
         String userAccountId
 ) {
 }
