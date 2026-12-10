@@ -16,7 +16,7 @@ import type { Department } from '@/response/HospitalDetailResponse';
 import type { ReceptionWindow } from '@/response/ReceptionWindowResponse';
 import type { Service } from '@/response/ServiceResponse';
 import { createBooking } from '@/service/AppointmentService';
-import { createOnlinePayment } from '@/service/PaymentService';
+import { createOnlinePayment, goToPayUrl } from '@/service/PaymentService';
 import { getReceptionWindows } from '@/service/ReceptionWindowService';
 import { getHospitalDepartments, getServiceListByHospital } from '@/service/TenantService';
 
@@ -163,7 +163,7 @@ export default function PaymentPage() {
       setSubmitting(false);
       return;
     }
-    void navigate(intent.result.payUrl, { replace: true });
+    goToPayUrl(intent.result.payUrl, navigate);
   };
 
   const hasSelection = !!(hospitalId && serviceId && windowId && date);

@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,7 +42,23 @@ class PaymentWalletServiceTest {
     private final PaymentWebhookEventRepository events = mock(PaymentWebhookEventRepository.class);
     private final AppointmentRepository appointments = mock(AppointmentRepository.class);
     private final PaymentWalletService service = new PaymentWalletService(payments, new WalletLedger(wallets, transactions), transactions, events,
-            appointments, mock(UserAccountRepository.class), mock(HospitalStaffRepository.class));
+            appointments, mock(UserAccountRepository.class), mock(HospitalStaffRepository.class), gateway());
+
+    private static VnpayGateway gateway() {
+        return new VnpayGateway().configure("TMN1", "TESTSECRET123", "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
+                "http://localhost:5173/payment/vnpay-return", 15);
+    }
+
+    /** Giả lập VNPay: ký tham số callback bằng cùng thuật toán. */
+    private static Map<String, String> vnpayParams(String txn, String amountX100, String rsp, String txStatus, String no) {
+        Map<String, String> p = new HashMap<>(Map.of("vnp_TxnRef", txn, "vnp_Amount", amountX100, "vnp_ResponseCode", rsp,
+                "vnp_TransactionStatus", txStatus, "vnp_TransactionNo", no, "vnp_OrderInfo", "Thanh toan"));
+        String data = new java.util.TreeMap<>(p).entrySet().stream()
+                .map(e -> e.getKey() + "=" + java.net.URLEncoder.encode(e.getValue(), java.nio.charset.StandardCharsets.US_ASCII))
+                .collect(java.util.stream.Collectors.joining("&"));
+        p.put("vnp_SecureHash", gateway().sign(data));
+        return p;
+    }
 
     private final HospitalEntity hospital = HospitalEntity.builder().id(UUID.randomUUID()).code("H").name("H")
             .timezone("Asia/Ho_Chi_Minh").build();
@@ -55,7 +73,7 @@ class PaymentWalletServiceTest {
         return PaymentEntity.builder().id(UUID.randomUUID()).hospital(hospital)
                 .patient(PatientEntity.builder().id(UUID.randomUUID()).build())
                 .amount(new BigDecimal("200000")).method(PaymentMethod.ONLINE_GATEWAY)
-                .channel(PaymentChannel.ONLINE).status(PaymentStatus.PENDING).gatewayTxnId("T1").build();
+                .channel(PaymentChannel.ONLINE).status(PaymentStatus.PENDING).gatewayTxnId("T1").gatewayProvider("MOCK").build();
     }
 
     private String webhook(String eventId) {
@@ -155,5 +173,102 @@ class PaymentWalletServiceTest {
         service.movePayments(from, target.getId());
 
         assertEquals(target, paid.getAppointment());
+    }
+
+    private PaymentEntity vnpayPending() {
+        PaymentEntity p = pending();
+        p.setGatewayTxnId("VNPT1");
+        p.setGatewayProvider("VNPAY");
+        return p;
+    }
+
+    @Test
+    void vnpaySuccessCreditsOnceEvenWhenIpnAndReturnBothArrive() {
+        PaymentEntity payment = vnpayPending();
+        when(payments.findByGatewayTxnIdForUpdate("VNPT1")).thenReturn(Optional.of(payment));
+        var params = vnpayParams("VNPT1", "20000000", "00", "00", "555");
+
+        var first = service.handleVnpayCallback(params);
+        assertEquals("00", first.rspCode());
+        assertEquals(PaymentStatus.SUCCESS, payment.getStatus());
+        assertEquals(new BigDecimal("200000"), wallet.getBalance());
+
+        // Lần hai: sự kiện đã ghi nhận -> không cộng thêm, báo 02 cho VNPay.
+        when(events.existsByProviderAndEventId(any(), any())).thenReturn(true);
+        var second = service.handleVnpayCallback(params);
+        assertEquals("02", second.rspCode());
+        assertEquals(new BigDecimal("200000"), wallet.getBalance());
+    }
+
+    @Test
+    void vnpayRejectsBadSignatureUnknownOrderAndWrongAmount() {
+        PaymentEntity payment = vnpayPending();
+        when(payments.findByGatewayTxnIdForUpdate("VNPT1")).thenReturn(Optional.of(payment));
+        var tampered = vnpayParams("VNPT1", "20000000", "00", "00", "555");
+        tampered.put("vnp_Amount", "100");
+        assertEquals("97", service.handleVnpayCallback(tampered).rspCode());
+        assertEquals("01", service.handleVnpayCallback(vnpayParams("NOPE", "20000000", "00", "00", "1")).rspCode());
+        assertEquals("04", service.handleVnpayCallback(vnpayParams("VNPT1", "100", "00", "00", "1")).rspCode());
+        assertEquals(PaymentStatus.PENDING, payment.getStatus());
+        assertEquals(BigDecimal.ZERO, wallet.getBalance());
+        verify(transactions, never()).save(any());
+    }
+
+    @Test
+    void vnpayFailureKeepsPendingSoLaterSuccessStillCounts() {
+        PaymentEntity payment = vnpayPending();
+        when(payments.findByGatewayTxnIdForUpdate("VNPT1")).thenReturn(Optional.of(payment));
+
+        assertEquals("00", service.handleVnpayCallback(vnpayParams("VNPT1", "20000000", "24", "02", "0")).rspCode());
+        assertEquals(PaymentStatus.PENDING, payment.getStatus());
+
+        assertEquals("00", service.handleVnpayCallback(vnpayParams("VNPT1", "20000000", "00", "00", "777")).rspCode());
+        assertEquals(PaymentStatus.SUCCESS, payment.getStatus());
+        assertEquals(new BigDecimal("200000"), wallet.getBalance());
+    }
+
+    @Test
+    void vnpayResponseCodeOkButTransactionStatusNotOkIsNotSuccess() {
+        PaymentEntity payment = vnpayPending();
+        when(payments.findByGatewayTxnIdForUpdate("VNPT1")).thenReturn(Optional.of(payment));
+
+        service.handleVnpayCallback(vnpayParams("VNPT1", "20000000", "00", "01", "9"));
+
+        assertEquals(PaymentStatus.PENDING, payment.getStatus());
+        assertEquals(BigDecimal.ZERO, wallet.getBalance());
+    }
+
+    @Test
+    void mockConfirmAndGenericWebhookCannotSettleAVnpayPayment() {
+        PaymentEntity payment = vnpayPending();
+        when(payments.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
+        when(payments.findByGatewayTxnIdForUpdate("VNPT1")).thenReturn(Optional.of(payment));
+        ReflectionTestUtils.setField(service, "mockEnabled", true);
+        var accounts = mock(UserAccountRepository.class);
+        var account = com.carepath.entities.UserAccountEntity.builder().patient(payment.getPatient()).build();
+        when(accounts.findById(any())).thenReturn(Optional.of(account));
+        ReflectionTestUtils.setField(service, "userAccountRepository", accounts);
+
+        assertEquals(ErrorCode.PAYMENT_NOT_FOUND, assertThrows(AppException.class,
+                () -> service.confirmMockPayment(payment.getId().toString(), UUID.randomUUID(), true)).getErrorCode());
+        String body = "{\"eventId\":\"e1\",\"gatewayTxnId\":\"VNPT1\",\"status\":\"SUCCESS\",\"amount\":200000}";
+        assertEquals(ErrorCode.INVALID_KEY, assertThrows(AppException.class,
+                () -> service.handleGatewayWebhook(service.sign(body), body)).getErrorCode());
+        assertEquals(PaymentStatus.PENDING, payment.getStatus());
+        assertEquals(BigDecimal.ZERO, wallet.getBalance());
+    }
+
+    @Test
+    void unconfiguredVnpayIsRejectedAndMockDisabledIsRejected() {
+        var unconfigured = new PaymentWalletService(payments, new WalletLedger(wallets, transactions), transactions, events,
+                appointments, mock(UserAccountRepository.class), mock(HospitalStaffRepository.class),
+                new VnpayGateway().configure("", "", "", "", 15));
+        ReflectionTestUtils.setField(unconfigured, "mockEnabled", false);
+        UUID account = UUID.randomUUID();
+        assertEquals(ErrorCode.VNPAY_NOT_CONFIGURED, assertThrows(AppException.class,
+                () -> unconfigured.createOnlinePayment("x", account, "VNPAY", "127.0.0.1")).getErrorCode());
+        // Không chỉ định cổng và VNPay chưa cấu hình => rơi về mock, mà mock đang tắt.
+        assertEquals(ErrorCode.MOCK_GATEWAY_DISABLED, assertThrows(AppException.class,
+                () -> unconfigured.createOnlinePayment("x", account, null, "127.0.0.1")).getErrorCode());
     }
 }

@@ -3,6 +3,7 @@ package com.carepath.contracts;
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -13,7 +14,11 @@ public interface IPaymentWalletService {
 
     record Payment(String id, String status, String channel, String method, String hospitalId,
             String patientId, String appointmentId, BigDecimal amount, String gatewayTxnId,
-            ZonedDateTime paidAt) {
+            ZonedDateTime paidAt, String provider) {
+    }
+
+    /** Kết quả xử lý callback VNPay: rspCode/message theo định dạng IPN của VNPay; payment null nếu không tìm thấy. */
+    record VnpayResult(String rspCode, String message, Payment payment) {
     }
 
     record OnlinePaymentIntent(Payment payment, String payUrl) {
@@ -24,8 +29,17 @@ public interface IPaymentWalletService {
             String description, ZonedDateTime createdAt) {
     }
 
-    /** Bệnh nhân (chủ lịch) bấm "Thanh toán online": tạo Payment PENDING, số tiền lấy từ giá dịch vụ. */
-    OnlinePaymentIntent createOnlinePayment(String appointmentId, UUID accountId);
+    /**
+     * Bệnh nhân (chủ lịch) bấm "Thanh toán online": tạo Payment PENDING, số tiền lấy từ giá dịch vụ.
+     * provider: VNPAY hoặc MOCK; null = VNPAY nếu đã cấu hình, ngược lại MOCK.
+     */
+    OnlinePaymentIntent createOnlinePayment(String appointmentId, UUID accountId, String provider, String clientIp);
+
+    /**
+     * Xử lý tham số VNPay gửi về (IPN hoặc return URL, cùng một logic và idempotent): kiểm tra chữ ký, mã giao dịch,
+     * số tiền rồi cập nhật payment và ví.
+     */
+    VnpayResult handleVnpayCallback(Map<String, String> params);
 
     /** Staff ghi nhận thu tiền mặt tại quầy sau check-in. Không sinh giao dịch ví. */
     Payment createCounterPayment(UUID hospitalId, String appointmentId, UUID staffId);

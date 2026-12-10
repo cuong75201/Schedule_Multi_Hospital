@@ -22,6 +22,7 @@ import LoginPage from "./page/userPage/LoginPage";
 import PatientPortalPage from "./page/userPage/PatientPortalPage";
 import PaymentPage from "./page/userPage/PaymentPage";
 import MockGatewayPage from "./page/userPage/MockGatewayPage";
+import VnpayReturnPage from "./page/userPage/VnpayReturnPage";
 import RegisterPage from "./page/userPage/RegisterPage";
 import ServicesPage from "./page/userPage/ServicesPage";
 import { StrictMode, Suspense } from "react";
@@ -75,6 +76,10 @@ const router = createBrowserRouter([
       {
         path: "payment/mock-gateway",
         Component: MockGatewayPage,
+      },
+      {
+        path: "payment/vnpay-return",
+        Component: VnpayReturnPage,
       },
       {
         path: "*",

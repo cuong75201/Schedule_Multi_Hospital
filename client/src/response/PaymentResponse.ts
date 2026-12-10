@@ -11,9 +11,16 @@ export type Payment = {
   amount: number;
   gatewayTxnId: string | null;
   paidAt: string | null;
+  provider: 'VNPAY' | 'MOCK' | null;
 };
 
 export type OnlinePaymentIntent = {
   payment: Payment;
   payUrl: string;
+};
+
+export type VnpayResult = {
+  rspCode: string;
+  message: string;
+  payment: Payment | null;
 };

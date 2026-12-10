@@ -69,6 +69,7 @@ public enum ErrorCode {
     INVOICE_NOT_FOUND(1056, "Invoice not found", HttpStatus.NOT_FOUND),
     INVALID_INVOICE_STATE(1057, "The invoice cannot move to the requested status", HttpStatus.CONFLICT),
     CANNOT_MODIFY_OWN_ACCOUNT(1058, "You cannot change the status of your own account", HttpStatus.CONFLICT),
+    VNPAY_NOT_CONFIGURED(1059, "VNPay is not configured", HttpStatus.SERVICE_UNAVAILABLE),
     ;
 
     private final int code;

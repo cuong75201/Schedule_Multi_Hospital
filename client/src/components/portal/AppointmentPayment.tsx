@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Payment, PaymentStatus } from '@/response/PaymentResponse';
 import useCallApi from '@/hook/useCallApi';
-import { createOnlinePayment, getAppointmentPayment } from '@/service/PaymentService';
+import { createOnlinePayment, getAppointmentPayment, goToPayUrl } from '@/service/PaymentService';
 
 const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 
@@ -48,7 +48,7 @@ export function AppointmentPayment({ appointmentId, payable, hasPrice }: Props) 
       setError(res?.message ?? 'Không thể khởi tạo thanh toán.');
       return;
     }
-    void navigate(res.result.payUrl);
+    goToPayUrl(res.result.payUrl, navigate);
   };
 
   return (
@@ -63,7 +63,8 @@ export function AppointmentPayment({ appointmentId, payable, hasPrice }: Props) 
         {payment?.status === 'PENDING' && payable && (
           <button
             type="button"
-            onClick={() => void navigate(`/payment/mock-gateway?paymentId=${payment.id}`)}
+            // VNPay: tạo lại URL (cùng mã giao dịch) vì URL cũ có hạn; mock thì mở lại trang giả lập.
+            onClick={() => (payment.provider === 'MOCK' ? void navigate(`/payment/mock-gateway?paymentId=${payment.id}`) : void pay())}
             className="font-label text-label-md text-primary hover:underline"
           >
             Tiếp tục thanh toán
