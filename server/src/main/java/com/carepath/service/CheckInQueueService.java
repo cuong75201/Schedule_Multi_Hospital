@@ -433,6 +433,28 @@ public class CheckInQueueService implements ICheckInQueueService {
         return updateQueueStatus(entry, QueueStatus.SKIPPED);
     }
 
+    @Override
+    @Transactional
+    public QueueEntry restoreQueueEntry(UUID hospitalId, String queueEntryId) {
+        if (hospitalId == null) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        hospitalAccess.requireAppointmentStaff(hospitalId);
+        UUID id = parseId(queueEntryId);
+        QueueEntryScope scope = findQueueEntryScope(id, hospitalId);
+        LockedQueueEntry locked = lockQueueEntry(id, scope);
+        QueueEntryEntity entry = locked.entry();
+        if (locked.appointment().getStatus() != AppointmentStatus.WAITING
+                || entry.getStatus() != QueueStatus.SKIPPED) {
+            throw new AppException(ErrorCode.QUEUE_ENTRY_NOT_RESTORABLE);
+        }
+        int last = queueEntryRepository.findLastPosition(hospitalId, entry.getQueueDate());
+        if (entry.getQueuePosition() == null || !Objects.equals(entry.getQueuePosition(), last)) {
+            entry.setQueuePosition(last + 1);
+        }
+        return updateQueueStatus(entry, QueueStatus.WAITING);
+    }
+
     private QueueEntry updateQueueStatus(QueueEntryEntity entry, QueueStatus status) {
         entry.setStatus(status);
         queueEntryRepository.flush();

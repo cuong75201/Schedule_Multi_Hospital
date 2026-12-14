@@ -120,6 +120,9 @@ public interface ICheckInQueueService {
         /** Bỏ qua lượt WAITING hoặc CALLED khi lịch hẹn vẫn đang WAITING. */
         QueueEntry skipQueueEntry(UUID hospitalId, String queueEntryId);
 
+        /** Khôi phục lượt đã SKIPPED về lại WAITING (xếp xuống cuối hàng nếu phía sau còn người chờ). */
+        QueueEntry restoreQueueEntry(UUID hospitalId, String queueEntryId);
+
         /**
          * STAFF/ADMIN hoàn thành lượt CALLED hoặc IN_PROGRESS khi lịch hẹn đang
          * IN_PROGRESS.

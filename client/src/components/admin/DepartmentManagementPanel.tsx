@@ -13,7 +13,7 @@ type DepartmentManagementPanelProps = {
 };
 
 const fieldClassName =
-  'rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface';
+  'h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 font-body text-body-md text-on-surface';
 
 export default function DepartmentManagementPanel({
   hospitalId,
@@ -79,13 +79,13 @@ export default function DepartmentManagementPanel({
   };
 
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
         <h2 className="font-headline text-title-lg text-on-surface">Danh sách chuyên khoa ({departments.length})</h2>
         <button
           type="button"
           onClick={startCreate}
-          className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer self-start"
+          className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer self-start justify-center whitespace-nowrap"
         >
           <Plus size={16} aria-hidden="true" />
           <span>Thêm chuyên khoa</span>
@@ -95,7 +95,7 @@ export default function DepartmentManagementPanel({
       {formOpen && (
         <form
           onSubmit={saveDepartment}
-          className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-gutter-sm"
+          className="rounded-[8px] border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-gutter-sm"
         >
           <h3 className="font-label text-label-md text-on-surface">
             {editing ? `Sửa khoa ${editing.code}` : 'Thêm chuyên khoa'}
@@ -125,13 +125,13 @@ export default function DepartmentManagementPanel({
             </label>
           </div>
           <div className="flex items-center justify-end gap-gutter-sm">
-            <button type="button" onClick={resetForm} className="px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer">
+            <button type="button" onClick={resetForm} className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer whitespace-nowrap">
               Hủy
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap"
             >
               <Save size={16} aria-hidden="true" />
               {saving ? 'Đang lưu...' : 'Lưu khoa'}
@@ -141,10 +141,10 @@ export default function DepartmentManagementPanel({
       )}
 
       {viewing && (
-        <div className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-2">
+        <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-label text-label-md text-on-surface">Thông tin khoa</h3>
-            <button type="button" onClick={() => setViewing(null)} className="font-label text-label-sm text-primary cursor-pointer">
+            <button type="button" onClick={() => setViewing(null)} className="inline-flex items-center justify-center font-label text-label-sm text-primary cursor-pointer whitespace-nowrap">
               Đóng
             </button>
           </div>
@@ -162,11 +162,11 @@ export default function DepartmentManagementPanel({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                <th className="py-2.5 pr-4">Mã khoa</th>
-                <th className="py-2.5 pr-4">Tên chuyên khoa</th>
-                <th className="py-2.5 pr-4">Trạng thái</th>
-                <th className="py-2.5 text-right">Thao tác</th>
+              <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md text-center">
+                <th className="py-2.5 px-4 text-center">Mã khoa</th>
+                <th className="py-2.5 px-4 text-center">Tên chuyên khoa</th>
+                <th className="py-2.5 px-4 text-center">Trạng thái</th>
+                <th className="py-2.5 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
@@ -181,10 +181,10 @@ export default function DepartmentManagementPanel({
                   </td>
                   <td className="py-3 text-right">
                     <div className="inline-flex items-center justify-end gap-1.5">
-                      <button type="button" onClick={() => setViewing(department)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-sm cursor-pointer">
+                      <button type="button" onClick={() => setViewing(department)} className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-label text-label-sm cursor-pointer justify-center whitespace-nowrap">
                         <Eye size={14} aria-hidden="true" /> Xem
                       </button>
-                      <button type="button" onClick={() => startEdit(department)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer">
+                      <button type="button" onClick={() => startEdit(department)} className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer justify-center whitespace-nowrap">
                         <Pencil size={14} aria-hidden="true" /> Sửa
                       </button>
                     </div>

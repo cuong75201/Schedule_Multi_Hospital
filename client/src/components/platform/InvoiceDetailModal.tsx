@@ -35,7 +35,7 @@ export default function InvoiceDetailModal({ invoice, onClose }: InvoiceDetailMo
       aria-modal="true"
       aria-labelledby="invoice-detail-title"
     >
-      <div className="flex w-full max-w-lg flex-col gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
+      <div className="flex w-full max-w-lg flex-col gap-gutter-md rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
         <div className="flex items-start justify-between gap-2 border-b border-surface-container pb-3">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -52,14 +52,14 @@ export default function InvoiceDetailModal({ invoice, onClose }: InvoiceDetailMo
             type="button"
             aria-label="Đóng"
             onClick={onClose}
-            className="rounded-md p-1 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+            className="inline-flex items-center justify-center rounded-[6px] h-8 w-8 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface whitespace-nowrap"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         <div className="flex flex-col gap-gutter-sm font-body text-body-sm">
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-1.5">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-on-surface-variant">Doanh thu trong kỳ</span>
             <div className="flex justify-between">
               <span className="text-on-surface-variant">Doanh thu Online (VNPay)</span>
@@ -75,7 +75,7 @@ export default function InvoiceDetailModal({ invoice, onClose }: InvoiceDetailMo
             </div>
           </div>
 
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-1.5">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-on-surface-variant">Bậc phí áp dụng</span>
             <div className="flex justify-between">
               <span className="text-on-surface-variant">Mã bậc phí (FeeTier)</span>

@@ -82,7 +82,7 @@ export function SelectDropdown({
         aria-busy={ariaBusy}
         aria-label={ariaLabel}
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-left font-body text-body-md text-on-surface transition-colors focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-container-low disabled:text-on-surface-variant cursor-pointer ${className}`}
+        className={`flex h-9 w-full items-center justify-between gap-2 rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 text-left font-body text-body-md text-on-surface transition-colors focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-container-low disabled:text-on-surface-variant cursor-pointer ${className}`}
       >
         <span className={`truncate ${!selectedOption ? 'text-on-surface-variant' : ''}`}>
           {selectedOption ? selectedOption.label : placeholder}
@@ -96,7 +96,7 @@ export function SelectDropdown({
 
       {open && !disabled && (
         <div
-          className={`absolute left-0 right-0 z-50 mt-1 rounded-md border border-outline-variant bg-surface-container-lowest shadow-lg`}
+          className={`absolute left-0 right-0 z-50 mt-1 rounded-[8px] border border-outline-variant bg-surface-container-lowest shadow-lg`}
         >
           {showSearch && (
             <div className="border-b border-surface-container p-1.5">

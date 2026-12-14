@@ -88,12 +88,12 @@ function AdminFinance({ hospitalId }: { hospitalId: string }) {
       {wallet.failed && <p role="alert" className="text-on-error-container">Không tải được thông tin ví.</p>}
 
       <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-3">
-        <div className="flex flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex flex-col gap-1 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <span className="font-label text-label-sm text-on-surface-variant">Số dư ví</span>
           <span className="font-mono text-headline-md text-primary tabular-nums">{w ? currency.format(w.balance) : '—'}</span>
           {locked && <Badge text="Đang bị khóa rút tiền" tone="bad" />}
         </div>
-        <form onSubmit={submit} className="grid grid-cols-1 gap-gutter-sm rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md md:col-span-2 md:grid-cols-2">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-gutter-sm rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md md:col-span-2 md:grid-cols-2">
           <h2 className="font-headline text-title-md text-on-surface md:col-span-2">Tạo yêu cầu rút tiền</h2>
           <input className={inputClass} required type="number" min={1} step="1" placeholder="Số tiền (VND)" value={form.amount} onChange={set('amount')} />
           <input className={inputClass} required placeholder="Ngân hàng" value={form.bankName} onChange={set('bankName')} />

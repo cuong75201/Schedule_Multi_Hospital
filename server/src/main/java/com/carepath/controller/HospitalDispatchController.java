@@ -53,6 +53,9 @@ public class HospitalDispatchController {
             Integer queuePosition,
             QueueStatus queueStatus,
             String paymentStatus,
+            String paymentMethod,
+            String paymentChannel,
+            String paymentProvider,
             java.math.BigDecimal price) {
     }
 
@@ -88,6 +91,8 @@ public class HospitalDispatchController {
             var doctor = appt.getDoctor();
             var queue = queueByAppointmentId.get(appt.getId());
 
+            var payment = paymentByAppointmentId.get(appt.getId());
+
             String deptLabel = department == null
                     ? "Chung"
                     : department.getName() + " (" + department.getCode() + ")";
@@ -108,8 +113,10 @@ public class HospitalDispatchController {
                     queue == null ? null : queue.getId(),
                     queue == null ? null : queue.getQueuePosition(),
                     queue == null ? null : queue.getStatus(),
-                    paymentByAppointmentId.containsKey(appt.getId())
-                            ? paymentByAppointmentId.get(appt.getId()).getStatus().name() : null,
+                    payment == null ? null : payment.getStatus().name(),
+                    payment == null || payment.getMethod() == null ? null : payment.getMethod().name(),
+                    payment == null || payment.getChannel() == null ? null : payment.getChannel().name(),
+                    payment == null ? null : payment.getGatewayProvider(),
                     service.getPrice());
         }).toList();
 

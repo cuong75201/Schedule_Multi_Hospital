@@ -50,6 +50,14 @@ public class HospitalQueueController {
                 .build();
     }
 
+    @PostMapping("/{queueEntryId}/restore")
+    public ApiResponse<QueueEntry> restoreQueueEntry(@PathVariable("hospitalId") UUID hospitalId,
+            @PathVariable("queueEntryId") String queueEntryId) {
+        return ApiResponse.<QueueEntry>builder()
+                .result(queueService.restoreQueueEntry(hospitalId, queueEntryId))
+                .build();
+    }
+
     @PostMapping("/{queueEntryId}/complete")
     public ApiResponse<QueueEntry> completeQueueEntry(@PathVariable("hospitalId") UUID hospitalId,
             @PathVariable("queueEntryId") String queueEntryId) {

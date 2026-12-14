@@ -101,7 +101,7 @@ export default function PlatformWithdrawalsPage() {
         <button
           type="button"
           onClick={reload}
-          className="inline-flex items-center justify-center gap-2 px-gutter-md py-2.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors self-start sm:self-auto shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-3.5 h-9 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors self-start sm:self-auto shrink-0 cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className="w-4 h-4 text-on-surface-variant" />
           <span>Làm mới</span>
@@ -110,10 +110,10 @@ export default function PlatformWithdrawalsPage() {
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Chờ duyệt</span>
-            <span className="w-8 h-8 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </span>
           </div>
@@ -127,10 +127,10 @@ export default function PlatformWithdrawalsPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Đã duyệt (chờ chuyển)</span>
-            <span className="w-8 h-8 rounded-md bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
@@ -144,10 +144,10 @@ export default function PlatformWithdrawalsPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Đã chuyển khoản</span>
-            <span className="w-8 h-8 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-success-container text-on-success-container flex items-center justify-center shrink-0">
               <ArrowUpRight className="w-4 h-4" />
             </span>
           </div>
@@ -161,10 +161,10 @@ export default function PlatformWithdrawalsPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Đã từ chối</span>
-            <span className="w-8 h-8 rounded-md bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-error-container text-on-error-container flex items-center justify-center shrink-0">
               <XCircle className="w-4 h-4" />
             </span>
           </div>
@@ -178,14 +178,14 @@ export default function PlatformWithdrawalsPage() {
       </div>
 
       {failed && (
-        <div role="alert" className="px-4 py-3 rounded-lg bg-error-container text-on-error-container font-body text-body-sm">
+        <div role="alert" className="px-4 py-3 rounded-[8px] bg-error-container text-on-error-container font-body text-body-sm">
           Không tải được danh sách yêu cầu rút tiền.
         </div>
       )}
       <Notice message={message} />
 
       {/* Main Card: Filters + Table */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col">
+      <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant overflow-hidden flex flex-col">
         <div className="p-gutter-md border-b border-surface-container flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc trạng thái rút tiền">
             {statusOptions.map((opt) => {
@@ -195,7 +195,7 @@ export default function PlatformWithdrawalsPage() {
                   key={opt.value || 'ALL'}
                   type="button"
                   onClick={() => setStatus(opt.value)}
-                  className={`px-3 py-1.5 rounded-full font-label text-label-sm transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center px-3 h-8 rounded-[6px] font-label text-label-sm transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
@@ -215,7 +215,7 @@ export default function PlatformWithdrawalsPage() {
               value={search}
               onChange={(e) => setSearch(e.currentTarget.value)}
               placeholder="Tìm bệnh viện, ngân hàng, STK..."
-              className="w-full h-10 pl-9 pr-3 rounded-md bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest"
+              className="w-full h-10 pl-9 pr-3 rounded-[6px] bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest"
             />
           </label>
         </div>
@@ -223,13 +223,13 @@ export default function PlatformWithdrawalsPage() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left font-body text-body-md">
             <thead>
-              <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                <th scope="col" className="px-4 py-3">Thời gian</th>
-                <th scope="col" className="px-4 py-3">Bệnh viện</th>
-                <th scope="col" className="px-4 py-3 text-right">Số tiền</th>
-                <th scope="col" className="px-4 py-3">Tài khoản nhận</th>
-                <th scope="col" className="px-4 py-3">Trạng thái</th>
-                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
+              <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                <th scope="col" className="px-4 py-3 text-center">Thời gian</th>
+                <th scope="col" className="px-4 py-3 text-center">Bệnh viện</th>
+                <th scope="col" className="px-4 py-3 text-center">Số tiền</th>
+                <th scope="col" className="px-4 py-3 text-center">Tài khoản nhận</th>
+                <th scope="col" className="px-4 py-3 text-center">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
@@ -277,7 +277,7 @@ export default function PlatformWithdrawalsPage() {
                             type="button"
                             disabled={loading}
                             onClick={() => void run(() => approveWithdrawal(w.id), 'Đã duyệt yêu cầu rút tiền.')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary text-on-primary hover:bg-primary-container font-label text-label-sm transition-colors disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary text-on-primary hover:bg-primary-container font-label text-label-sm transition-colors disabled:opacity-50 cursor-pointer justify-center whitespace-nowrap"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Duyệt</span>
@@ -288,7 +288,7 @@ export default function PlatformWithdrawalsPage() {
                             type="button"
                             disabled={loading}
                             onClick={() => void run(() => markWithdrawalPaid(w.id), 'Đã đánh dấu đã chuyển khoản.')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-success text-on-success hover:opacity-90 font-label text-label-sm transition-opacity disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-success text-on-success hover:opacity-90 font-label text-label-sm transition-opacity disabled:opacity-50 cursor-pointer justify-center whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Đã chuyển khoản</span>
@@ -302,7 +302,7 @@ export default function PlatformWithdrawalsPage() {
                               setRejectTarget(w);
                               setReason('');
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest hover:bg-error-container text-error font-label text-label-sm transition-colors disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] border border-outline-variant bg-surface-container-lowest hover:bg-error-container text-error font-label text-label-sm transition-colors disabled:opacity-50 cursor-pointer justify-center whitespace-nowrap"
                           >
                             <XCircle className="w-3.5 h-3.5" />
                             <span>Từ chối</span>
@@ -329,7 +329,7 @@ export default function PlatformWithdrawalsPage() {
             aria-modal="true"
             aria-labelledby="reject-withdrawal-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl bg-surface-container-lowest border border-outline-variant shadow-xl overflow-hidden flex flex-col"
+            className="w-full max-w-md rounded-[8px] bg-surface-container-lowest border border-outline-variant shadow-xl overflow-hidden flex flex-col"
           >
             <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-md">
               <h2 id="reject-withdrawal-title" className="font-headline text-title-md text-on-surface">
@@ -339,14 +339,14 @@ export default function PlatformWithdrawalsPage() {
                 type="button"
                 onClick={() => setRejectTarget(null)}
                 aria-label="Đóng"
-                className="w-8 h-8 rounded-md bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer"
+                className="w-8 h-8 rounded-[6px] bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer whitespace-nowrap"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-gutter-lg flex flex-col gap-gutter-md">
-              <div className="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md text-body-sm">
+              <div className="rounded-[8px] bg-surface-container-low border border-outline-variant p-gutter-md text-body-sm">
                 <div className="font-label text-label-md text-on-surface">{rejectTarget.hospitalName}</div>
                 <div className="mt-1 font-mono text-primary">{currency.format(rejectTarget.amount)}</div>
                 <div className="mt-1 text-on-surface-variant">
@@ -361,7 +361,7 @@ export default function PlatformWithdrawalsPage() {
                   value={reason}
                   onChange={(e) => setReason(e.currentTarget.value)}
                   placeholder="Nhập lý do từ chối (tiền sẽ tự động hoàn lại ví bệnh viện)..."
-                  className="w-full rounded-md border border-outline-variant bg-surface-container-lowest p-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-[6px] border border-outline-variant bg-surface-container-lowest p-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </label>
             </div>
@@ -370,7 +370,7 @@ export default function PlatformWithdrawalsPage() {
               <button
                 type="button"
                 onClick={() => setRejectTarget(null)}
-                className="px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface hover:bg-surface-container cursor-pointer"
+                className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface hover:bg-surface-container cursor-pointer whitespace-nowrap"
               >
                 Hủy
               </button>
@@ -378,7 +378,7 @@ export default function PlatformWithdrawalsPage() {
                 type="button"
                 disabled={loading || !reason.trim()}
                 onClick={() => void confirmReject()}
-                className="px-gutter-md py-2 rounded-md bg-error text-on-error font-label text-label-md hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] bg-error text-on-error font-label text-label-md hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 Xác nhận từ chối
               </button>

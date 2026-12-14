@@ -108,7 +108,7 @@ export default function PlatformWalletsPage() {
         <button
           type="button"
           onClick={() => setAttempt((n) => n + 1)}
-          className="inline-flex items-center justify-center gap-2 px-gutter-md py-2.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors self-start sm:self-auto shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-3.5 h-9 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors self-start sm:self-auto shrink-0 cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className="w-4 h-4 text-on-surface-variant" />
           <span>Làm mới</span>
@@ -117,10 +117,10 @@ export default function PlatformWalletsPage() {
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Tổng số dư ví</span>
-            <span className="w-8 h-8 rounded-md bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </span>
           </div>
@@ -129,10 +129,10 @@ export default function PlatformWalletsPage() {
           </span>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Số ví bệnh viện</span>
-            <span className="w-8 h-8 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </span>
           </div>
@@ -141,10 +141,10 @@ export default function PlatformWalletsPage() {
           </span>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Ví hoạt động</span>
-            <span className="w-8 h-8 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-success-container text-on-success-container flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
@@ -153,10 +153,10 @@ export default function PlatformWalletsPage() {
           </span>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Ví khóa rút tiền</span>
-            <span className="w-8 h-8 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
               <Lock className="w-4 h-4" />
             </span>
           </div>
@@ -169,7 +169,7 @@ export default function PlatformWalletsPage() {
       <Notice message={message} />
 
       {/* Wallets Table Card */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col">
+      <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant overflow-hidden flex flex-col">
         <div className="p-gutter-md border-b border-surface-container flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
           <h2 className="font-headline text-title-md text-on-surface">Danh sách ví bệnh viện</h2>
           <label className="relative flex items-center sm:w-72">
@@ -180,7 +180,7 @@ export default function PlatformWalletsPage() {
               value={search}
               onChange={(e) => setSearch(e.currentTarget.value)}
               placeholder="Tìm theo tên hoặc mã bệnh viện..."
-              className="w-full h-10 pl-9 pr-3 rounded-md bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest"
+              className="w-full h-10 pl-9 pr-3 rounded-[6px] bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest"
             />
           </label>
         </div>
@@ -188,11 +188,11 @@ export default function PlatformWalletsPage() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left font-body text-body-md">
             <thead>
-              <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                <th scope="col" className="px-4 py-3">Bệnh viện</th>
-                <th scope="col" className="px-4 py-3">Trạng thái ví</th>
-                <th scope="col" className="px-4 py-3 text-right">Số dư khả dụng</th>
-                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
+              <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                <th scope="col" className="px-4 py-3 text-center">Bệnh viện</th>
+                <th scope="col" className="px-4 py-3 text-center">Trạng thái ví</th>
+                <th scope="col" className="px-4 py-3 text-center">Số dư khả dụng</th>
+                <th scope="col" className="px-4 py-3 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
@@ -236,7 +236,7 @@ export default function PlatformWalletsPage() {
                           <button
                             type="button"
                             onClick={() => void toggleLock(w)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest hover:bg-surface-container font-label text-label-sm text-on-surface transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] border border-outline-variant bg-surface-container-lowest hover:bg-surface-container font-label text-label-sm text-on-surface transition-colors cursor-pointer justify-center whitespace-nowrap"
                           >
                             {w.status === 'ACTIVE' ? (
                               <>
@@ -256,7 +256,7 @@ export default function PlatformWalletsPage() {
                               setTxs(null);
                               setSelected(w);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary-soft text-on-primary-soft hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors cursor-pointer justify-center whitespace-nowrap"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Xem giao dịch</span>
@@ -274,7 +274,7 @@ export default function PlatformWalletsPage() {
 
       {/* Selected Hospital Ledger */}
       {selected && (
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant overflow-hidden flex flex-col">
           <div className="p-gutter-md border-b border-surface-container flex flex-wrap items-center justify-between gap-gutter-md">
             <div className="flex flex-col gap-0.5">
               <h2 className="font-headline text-title-md text-on-surface">
@@ -291,7 +291,7 @@ export default function PlatformWalletsPage() {
                 aria-label="Lọc loại giao dịch"
                 value={type}
                 onChange={(e) => setType(e.currentTarget.value)}
-                className="h-10 px-3 rounded-md border border-outline-variant bg-surface-container-low font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                className="h-10 px-3 rounded-[6px] border border-outline-variant bg-surface-container-low font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="">Tất cả loại giao dịch</option>
                 {Object.entries(typeText).map(([value, label]) => (
@@ -304,7 +304,7 @@ export default function PlatformWalletsPage() {
                 type="button"
                 onClick={() => setSelected(null)}
                 aria-label="Đóng sổ cái"
-                className="w-10 h-10 rounded-md border border-outline-variant bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer"
+                className="w-10 h-10 rounded-[6px] border border-outline-variant bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer whitespace-nowrap"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -314,12 +314,12 @@ export default function PlatformWalletsPage() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left font-body text-body-sm">
               <thead>
-                <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                  <th scope="col" className="px-4 py-3">Thời gian</th>
-                  <th scope="col" className="px-4 py-3">Loại giao dịch</th>
-                  <th scope="col" className="px-4 py-3 text-right">Biến động</th>
-                  <th scope="col" className="px-4 py-3 text-right">Số dư sau</th>
-                  <th scope="col" className="px-4 py-3">Ghi chú</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                  <th scope="col" className="px-4 py-3 text-center">Thời gian</th>
+                  <th scope="col" className="px-4 py-3 text-center">Loại giao dịch</th>
+                  <th scope="col" className="px-4 py-3 text-center">Biến động</th>
+                  <th scope="col" className="px-4 py-3 text-center">Số dư sau</th>
+                  <th scope="col" className="px-4 py-3 text-center">Ghi chú</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">

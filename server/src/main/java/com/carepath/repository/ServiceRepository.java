@@ -1,6 +1,7 @@
 package com.carepath.repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -31,4 +32,6 @@ public interface ServiceRepository extends JpaRepository<ServiceEntity, UUID>, J
     Page<ServiceEntity> findAllByHospital_IdAndDepartment_Code(UUID hospitalId, String departmentCode, Pageable pageable);
 
     List<ServiceEntity> findAllByIdInAndHospital_Id(List<UUID> serviceUUIDs, UUID hospitalId);
+
+    Optional<ServiceEntity> findByIdAndHospital_Id(UUID id, UUID hospitalId);
 }

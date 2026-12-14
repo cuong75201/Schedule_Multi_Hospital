@@ -36,13 +36,13 @@ export default function PlatformLoginPage() {
   };
 
   const input =
-    'w-full rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none';
+    'w-full rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none';
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface px-page-margin">
       <form
         onSubmit={handleSubmit}
-        className="flex w-full max-w-[420px] flex-col gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg"
+        className="flex w-full max-w-[420px] flex-col gap-gutter-md rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-lg"
       >
         <div>
           <h1 className="font-headline text-headline-md text-on-surface">Quản trị nền tảng</h1>
@@ -57,14 +57,14 @@ export default function PlatformLoginPage() {
           <input className={input} type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.currentTarget.value)} />
         </label>
         {notice && (
-          <p role="alert" className="rounded-md bg-error-container px-3 py-2 font-body text-body-sm text-on-error-container">
+          <p role="alert" className="rounded-[6px] bg-error-container px-3 py-2 font-body text-body-sm text-on-error-container">
             {notice}
           </p>
         )}
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-gutter-lg py-3 font-label text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-[6px] bg-primary px-4 h-10 font-label text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-60 whitespace-nowrap"
         >
           <LogIn size={20} aria-hidden="true" />
           {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}

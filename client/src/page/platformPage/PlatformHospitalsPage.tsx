@@ -128,7 +128,7 @@ export default function PlatformHospitalsPage() {
   }, [list, searchQuery]);
 
   const input =
-    'w-full rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none';
+    'w-full rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none';
 
   return (
     <section className="flex flex-col gap-gutter-lg">
@@ -147,7 +147,7 @@ export default function PlatformHospitalsPage() {
             setMessage(null);
             setShowCreateModal(true);
           }}
-          className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-md bg-primary px-gutter-md py-2.5 font-label text-label-md text-on-primary transition-colors duration-state-change hover:bg-primary-container sm:self-auto"
+          className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-[6px] bg-primary px-3.5 h-9 font-label text-label-md text-on-primary transition-colors duration-state-change hover:bg-primary-container sm:self-auto whitespace-nowrap"
         >
           <Plus size={18} aria-hidden="true" />
           <span>Thêm bệnh viện</span>
@@ -156,7 +156,7 @@ export default function PlatformHospitalsPage() {
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 items-stretch gap-gutter-md sm:grid-cols-2 xl:grid-cols-4">
-        <div className="flex flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex flex-col gap-1 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <span className="font-label text-label-sm text-on-surface-variant">Bệnh viện đối tác</span>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-headline text-headline-md text-on-surface tabular-nums">
@@ -168,7 +168,7 @@ export default function PlatformHospitalsPage() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex flex-col gap-1 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <span className="font-label text-label-sm text-on-surface-variant">Rút tiền chờ duyệt</span>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-mono text-headline-md text-primary tabular-nums">
@@ -180,7 +180,7 @@ export default function PlatformHospitalsPage() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex flex-col gap-1 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <span className="font-label text-label-sm text-on-surface-variant">Hóa đơn tháng chưa thu</span>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-mono text-headline-md text-on-surface tabular-nums">
@@ -192,7 +192,7 @@ export default function PlatformHospitalsPage() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex flex-col gap-1 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <span className="font-label text-label-sm text-on-surface-variant">Quản trị nền tảng</span>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-headline text-headline-md text-on-surface tabular-nums">
@@ -208,7 +208,7 @@ export default function PlatformHospitalsPage() {
       {!showCreateModal && message && (
         <p
           role="status"
-          className={`rounded-md p-gutter-sm font-body text-body-sm ${
+          className={`rounded-[6px] p-gutter-sm font-body text-body-sm ${
             message.ok
               ? 'bg-success-container text-on-success-container'
               : 'bg-error-container text-on-error-container'
@@ -219,7 +219,7 @@ export default function PlatformHospitalsPage() {
       )}
 
       {/* Partner Hospitals Table */}
-      <section className="flex flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest">
+      <section className="flex flex-col overflow-hidden rounded-[8px] border border-outline-variant bg-surface-container-lowest">
         <div className="flex flex-col justify-between gap-gutter-md border-b border-surface-container p-gutter-md sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <Building2 size={18} className="text-primary" aria-hidden="true" />
@@ -240,7 +240,7 @@ export default function PlatformHospitalsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.currentTarget.value)}
               placeholder="Tìm mã BV hoặc tên cơ sở..."
-              className="w-full rounded-md border border-outline-variant bg-surface-container-lowest py-1.5 pr-3 pl-9 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
+              className="w-full rounded-[6px] border border-outline-variant bg-surface-container-lowest h-9 pr-3 pl-9 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
             />
           </label>
         </div>
@@ -248,13 +248,13 @@ export default function PlatformHospitalsPage() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left font-body text-body-sm">
             <thead>
-              <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                <th className="px-4 py-3">Mã</th>
-                <th className="px-4 py-3">Bệnh viện</th>
-                <th className="px-4 py-3">Ngày tạo</th>
-                <th className="px-4 py-3 text-right">Số dư ví</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+              <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                <th className="px-4 py-3 text-center">Mã</th>
+                <th className="px-4 py-3 text-center">Bệnh viện</th>
+                <th className="px-4 py-3 text-center">Ngày tạo</th>
+                <th className="px-4 py-3 text-center">Số dư ví</th>
+                <th className="px-4 py-3 text-center">Trạng thái</th>
+                <th className="px-4 py-3 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
@@ -292,7 +292,7 @@ export default function PlatformHospitalsPage() {
                       <div className="inline-flex items-center gap-2">
                         <Link
                           to={`/platform-admin/hospitals/${h.id}/staff`}
-                          className="rounded-md border border-outline-variant bg-surface-container-low px-2.5 py-1.5 font-label text-label-sm text-on-surface no-underline hover:bg-surface-container"
+                          className="rounded-[6px] border border-outline-variant bg-surface-container-low px-2.5 py-1.5 font-label text-label-sm text-on-surface no-underline hover:bg-surface-container"
                         >
                           Nhân sự
                         </Link>
@@ -300,7 +300,7 @@ export default function PlatformHospitalsPage() {
                           type="button"
                           disabled={loading}
                           onClick={() => void toggle(h)}
-                          className="cursor-pointer rounded-md border border-outline-variant bg-surface-container-low px-2.5 py-1.5 font-label text-label-sm hover:bg-surface-container disabled:opacity-60"
+                          className="inline-flex items-center justify-center cursor-pointer rounded-[6px] border border-outline-variant bg-surface-container-low px-2.5 h-8 font-label text-label-sm hover:bg-surface-container disabled:opacity-60 whitespace-nowrap"
                         >
                           {h.status === 'ACTIVE' ? 'Tạm khóa' : 'Mở lại'}
                         </button>
@@ -321,7 +321,7 @@ export default function PlatformHospitalsPage() {
           aria-modal="true"
           aria-labelledby="create-hospital-title"
         >
-          <div className="flex w-full max-w-lg flex-col gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
+          <div className="flex w-full max-w-lg flex-col gap-gutter-md rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
             <div className="flex items-center justify-between gap-2 border-b border-surface-container pb-3">
               <h2 id="create-hospital-title" className="font-headline text-title-lg text-on-surface">
                 Thêm bệnh viện mới
@@ -330,7 +330,7 @@ export default function PlatformHospitalsPage() {
                 type="button"
                 aria-label="Đóng"
                 onClick={() => setShowCreateModal(false)}
-                className="rounded-md p-1 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                className="inline-flex items-center justify-center rounded-[6px] h-8 w-8 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
               >
                 <X size={18} aria-hidden="true" />
               </button>
@@ -377,7 +377,7 @@ export default function PlatformHospitalsPage() {
               </label>
 
               {message && !message.ok && (
-                <p role="alert" className="rounded-md bg-error-container p-gutter-sm font-body text-body-sm text-on-error-container">
+                <p role="alert" className="rounded-[6px] bg-error-container p-gutter-sm font-body text-body-sm text-on-error-container">
                   {message.text}
                 </p>
               )}
@@ -386,14 +386,14 @@ export default function PlatformHospitalsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-2 font-label text-label-md text-on-surface hover:bg-surface-container"
+                  className="inline-flex items-center justify-center rounded-[6px] border border-outline-variant bg-surface-container-low px-3.5 h-9 font-label text-label-md text-on-surface hover:bg-surface-container whitespace-nowrap"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="rounded-md bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary hover:bg-primary-container disabled:opacity-60"
+                  className="inline-flex items-center justify-center rounded-[6px] bg-primary px-3.5 h-9 font-label text-label-md text-on-primary hover:bg-primary-container disabled:opacity-60 whitespace-nowrap"
                 >
                   {loading ? 'Đang tạo…' : 'Thêm bệnh viện'}
                 </button>

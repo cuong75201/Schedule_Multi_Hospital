@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
+import { DispatchPaymentCell } from '@/components/admin/DispatchPaymentCell';
 import { useToast } from '@/context/Toast.context';
 import useCallApi from '@/hook/useCallApi';
 import { useStaffContext } from '@/layout/staff/StaffLayout';
@@ -27,11 +28,13 @@ import {
   getHospitalAppointmentHistory,
   getHospitalAppointments,
   handleLateArrival,
+  restoreQueueEntry,
   setAppointmentPriority,
   skipQueueEntry,
   staffCheckInAppointment,
   transitionAppointmentStatus,
 } from '@/service/AppointmentService';
+import { createCounterPayment } from '@/service/PaymentService';
 import { getHospitalSchedules } from '@/service/DoctorScheduleService';
 import { getReceptionWindows } from '@/service/ReceptionWindowService';
 import {
@@ -91,6 +94,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
   const [dispatchAttempt, setDispatchAttempt] = useState(0);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'WAITING' | 'BOOKED' | 'IN_PROGRESS'>('ALL');
   const [priorityOnly, setPriorityOnly] = useState(false);
+  const [dateFilter, setDateFilter] = useState('');
   const [timeSlotFilter, setTimeSlotFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -237,11 +241,15 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
       return { isPastLateLimitSameDay, isPastNoShowDeadline, isInGracePeriod };
     };
 
+    const dateScopedAppointments = dateFilter
+      ? queueAppointments.filter((a) => a.windowDate === dateFilter)
+      : queueAppointments;
+
     const timeSlotOptions = Array.from(
-      new Set(queueAppointments.map((a) => `${a.startTime} – ${a.endTime}`)),
+      new Set(dateScopedAppointments.map((a) => `${a.startTime} – ${a.endTime}`)),
     ).sort();
 
-    const filteredAppointments = queueAppointments.filter((item) => {
+    const filteredAppointments = dateScopedAppointments.filter((item) => {
       const matchesStatus = statusFilter === 'ALL' || item.status === statusFilter;
       const matchesPriority = !priorityOnly || item.priorityFlag;
       const itemSlot = `${item.startTime} – ${item.endTime}`;
@@ -292,7 +300,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
       await runDispatchAction(
         target.appointmentId,
         () => executeMutation(() => cancelAppointmentByStaff(hospitalId, target.appointmentId, reason)),
-        `Đã hủy lịch khám ${target.bookingCode}.`,
+        `Đã hủy lịch khám của ${target.patientName}.`,
       );
     };
 
@@ -342,7 +350,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                   `Đã gọi số tiếp theo ${nextPosLabel} (${nextWaiting.patientName}).`,
                 );
               }}
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 justify-center whitespace-nowrap"
             >
               <Volume2 size={16} aria-hidden="true" />
               <span>
@@ -355,29 +363,29 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-1">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-md flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Chờ check-in (BOOKED)</span>
             <span className="font-headline text-headline-lg text-on-surface tabular-nums">{bookedCount}</span>
             <span className="font-body text-body-sm text-on-surface-variant">Khách đặt lịch chưa đến quầy</span>
           </div>
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-1">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-md flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Đang chờ khám (WAITING)</span>
             <span className="font-headline text-headline-lg text-primary tabular-nums">{waitingCount}</span>
             <span className="font-body text-body-sm text-on-surface-variant">Đã cấp số thứ tự hàng đợi</span>
           </div>
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-1">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-md flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Đã hoàn thành (COMPLETED)</span>
             <span className="font-headline text-headline-lg text-success tabular-nums">{completedCount}</span>
             <span className="font-body text-body-sm text-on-surface-variant">Hoàn tất quy trình khám</span>
           </div>
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-1">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-md flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Vắng mặt (NO_SHOW)</span>
             <span className="font-headline text-headline-lg text-error tabular-nums">{noShowCount}</span>
             <span className="font-body text-body-sm text-on-surface-variant">Quá thời hạn check-in</span>
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] overflow-hidden">
           <div className="p-gutter-md border-b border-outline-variant flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
             <div className="flex flex-wrap items-center gap-2">
               {(
@@ -395,7 +403,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                   key={chip.key}
                   type="button"
                   onClick={() => setStatusFilter(chip.key)}
-                  className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center px-3 h-8 rounded-[6px] font-label text-label-md transition-colors cursor-pointer whitespace-nowrap ${
                     statusFilter === chip.key
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
@@ -408,7 +416,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                 type="button"
                 aria-pressed={priorityOnly}
                 onClick={() => setPriorityOnly((prev) => !prev)}
-                className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center px-3 h-8 rounded-[6px] font-label text-label-md transition-colors cursor-pointer whitespace-nowrap ${
                   priorityOnly
                     ? 'bg-tertiary text-on-tertiary'
                     : 'bg-tertiary-container text-on-tertiary-container hover:opacity-90'
@@ -419,12 +427,37 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm">
-              <div className="sm:w-48">
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  aria-label="Lọc theo ngày khám"
+                  value={dateFilter}
+                  onChange={(e) => {
+                    setDateFilter(e.target.value);
+                    setTimeSlotFilter('ALL');
+                  }}
+                  className="h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 font-body text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
+                />
+                {dateFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFilter('');
+                      setTimeSlotFilter('ALL');
+                    }}
+                    className="inline-flex items-center justify-center h-9 px-2.5 rounded-[6px] border border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant hover:bg-surface-container cursor-pointer whitespace-nowrap"
+                  >
+                    Tất cả ngày
+                  </button>
+                )}
+              </div>
+
+              <div className="sm:w-44">
                 <SelectDropdown
                   value={timeSlotFilter}
                   onChange={setTimeSlotFilter}
                   ariaLabel="Lọc theo khung giờ"
-                  className="py-1.5 text-body-sm"
+                  className="text-body-sm"
                   options={[
                     { value: 'ALL', label: 'Tất cả khung giờ' },
                     ...timeSlotOptions.map((slot) => ({ value: slot, label: slot })),
@@ -432,7 +465,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                 />
               </div>
 
-              <label className="relative flex items-center sm:w-64">
+              <label className="relative flex items-center sm:w-56">
                 <span className="sr-only">Tìm mã đặt lịch hoặc bệnh nhân</span>
                 <Search size={18} className="text-on-surface-variant absolute left-3" aria-hidden="true" />
                 <input
@@ -440,7 +473,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm bookingCode, tên BN..."
-                  className="w-full rounded-md bg-surface-container-lowest border border-outline-variant pl-9 pr-3 py-1.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
+                  className="w-full rounded-[6px] bg-surface-container-lowest border border-outline-variant pl-9 pr-3 h-9 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
                 />
               </label>
             </div>
@@ -449,25 +482,26 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-surface-container-low border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
-                  <th className="py-3 px-4">Số TT / Mã</th>
-                  <th className="py-3 px-4">Bệnh nhân</th>
-                  <th className="py-3 px-4">Dịch vụ &amp; Khoa</th>
-                  <th className="py-3 px-4">Bác sĩ / Khung giờ</th>
-                  <th className="py-3 px-4">Trạng thái</th>
-                  <th className="py-3 px-4 text-right">Thao tác</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                  <th className="py-3 px-4 text-center">Số TT / Mã</th>
+                  <th className="py-3 px-4 text-center">Bệnh nhân</th>
+                  <th className="py-3 px-4 text-center">Dịch vụ &amp; Khoa</th>
+                  <th className="py-3 px-4 text-center">Bác sĩ / Khung giờ</th>
+                  <th className="py-3 px-4 text-center">Thanh toán</th>
+                  <th className="py-3 px-4 text-center">Trạng thái</th>
+                  <th className="py-3 px-4 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container font-body text-body-sm">
                 {loading && queueAppointments.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-6 px-4 text-center text-on-surface-variant">
+                    <td colSpan={7} className="py-6 px-4 text-center text-on-surface-variant">
                       Đang tải danh sách tiếp đón và hàng đợi...
                     </td>
                   </tr>
                 ) : filteredAppointments.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-6 px-4 text-center text-on-surface-variant">
+                    <td colSpan={7} className="py-6 px-4 text-center text-on-surface-variant">
                       Không có lịch hẹn nào phù hợp.
                     </td>
                   </tr>
@@ -495,7 +529,20 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                 </span>
                               )}
                             </div>
-                            <span className="font-mono text-mono-sm text-on-surface-variant">{item.bookingCode}</span>
+                            <span className="group relative inline-flex max-w-28 items-center">
+                              <span
+                                title={item.bookingCode}
+                                className="block truncate font-mono text-mono-sm text-on-surface-variant cursor-help"
+                              >
+                                {item.bookingCode}
+                              </span>
+                              <span
+                                role="tooltip"
+                                className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-30 whitespace-nowrap rounded-[6px] bg-inverse-surface px-2.5 py-1 font-mono text-mono-sm text-inverse-on-surface shadow-md"
+                              >
+                                {item.bookingCode}
+                              </span>
+                            </span>
                           </div>
                         </td>
                         <td className="py-3 px-4">
@@ -519,6 +566,9 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                           </div>
                         </td>
                         <td className="py-3 px-4">
+                          <DispatchPaymentCell item={item} />
+                        </td>
+                        <td className="py-3 px-4">
                           <div className="flex flex-col items-start gap-1">
                             <span
                               className={`px-2.5 py-1 rounded-full font-label text-label-sm ${QUEUE_STATUS_BADGE[item.status]}`}
@@ -528,6 +578,11 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                             {bookedTiming?.isInGracePeriod && (
                               <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-800 font-label text-label-sm">
                                 Quá hạn check-in · Chờ xử lý
+                              </span>
+                            )}
+                            {item.status === 'WAITING' && item.queueStatus === 'SKIPPED' && (
+                              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-800 font-label text-label-sm">
+                                Đã bỏ lượt
                               </span>
                             )}
                           </div>
@@ -552,11 +607,11 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                         ),
                                       ),
                                     nextPriority
-                                      ? `Đã đánh dấu ưu tiên cho ${item.bookingCode}.`
-                                      : `Đã bỏ ưu tiên cho ${item.bookingCode}.`,
+                                      ? `Đã đánh dấu ưu tiên cho ${item.patientName}.`
+                                      : `Đã bỏ ưu tiên cho ${item.patientName}.`,
                                   );
                                 }}
-                                className={`px-2.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer disabled:opacity-50 ${
+                                className={`inline-flex items-center justify-center px-2.5 h-8 rounded-[6px] font-label text-label-sm cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                                   item.priorityFlag
                                     ? 'bg-tertiary-container text-on-tertiary-container hover:opacity-90'
                                     : 'bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container'
@@ -565,6 +620,24 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                 {item.priorityFlag ? 'Bỏ ưu tiên' : 'Ưu tiên'}
                               </button>
                             )}
+                            {['CHECKED_IN', 'WAITING', 'IN_PROGRESS', 'COMPLETED'].includes(item.status) &&
+                              !!item.price &&
+                              item.paymentStatus !== 'SUCCESS' && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void runDispatchAction(
+                                      item.appointmentId,
+                                      () => executeMutation(() => createCounterPayment(hospitalId, item.appointmentId)),
+                                      `Đã ghi nhận thu tiền mặt cho ${item.patientName}.`,
+                                    )
+                                  }
+                                  className="inline-flex items-center justify-center px-2.5 h-8 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                >
+                                  Thu tiền mặt
+                                </button>
+                              )}
                             {item.status === 'IN_PROGRESS' && (
                               <button
                                 type="button"
@@ -578,50 +651,17 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                           ? completeQueueEntry(hospitalId, item.queueEntryId)
                                           : transitionAppointmentStatus(hospitalId, item.appointmentId, 'COMPLETED'),
                                       ),
-                                    `Đã hoàn thành lượt khám ${item.bookingCode}.`,
+                                    `Đã hoàn thành lượt khám của ${item.patientName}.`,
                                   )
                                 }
-                                className="px-3 py-1.5 rounded-md bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90 cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center px-3 h-8 rounded-[6px] bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                               >
                                 Hoàn thành
                               </button>
                             )}
                             {item.status === 'WAITING' && item.queuePosition !== null && (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void runDispatchAction(
-                                      item.appointmentId,
-                                      async () => {
-                                        const callRes = await executeMutation(() =>
-                                          callQueueByPosition(
-                                            hospitalId,
-                                            `${item.windowDate}T00:00:00+07:00`,
-                                            item.queuePosition!,
-                                          ),
-                                        );
-                                        if (callRes && typeof callRes === 'object' && 'failed' in callRes && callRes.failed) {
-                                          return callRes;
-                                        }
-                                        return executeMutation(() =>
-                                          transitionAppointmentStatus(
-                                            hospitalId,
-                                            item.appointmentId,
-                                            'IN_PROGRESS',
-                                            'Nhân viên gọi số vào khám',
-                                          ),
-                                        );
-                                      },
-                                      `Đã gọi số ${queueNumber} (${item.patientName}).`,
-                                    )
-                                  }
-                                  className="px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container cursor-pointer disabled:opacity-50"
-                                >
-                                  Gọi số {queueNumber}
-                                </button>
-                                {item.queueEntryId && (
+                              item.queueStatus === 'SKIPPED' ? (
+                                item.queueEntryId && (
                                   <button
                                     type="button"
                                     disabled={busy}
@@ -629,16 +669,69 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                       void runDispatchAction(
                                         item.appointmentId,
                                         () =>
-                                          executeMutation(() => skipQueueEntry(hospitalId, item.queueEntryId!)),
-                                        `Đã bỏ lượt ${queueNumber} (${item.bookingCode}).`,
+                                          executeMutation(() => restoreQueueEntry(hospitalId, item.queueEntryId!)),
+                                        `Đã khôi phục lượt cho ${item.patientName}.`,
                                       )
                                     }
-                                    className="px-2.5 py-1.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50"
+                                    className="inline-flex items-center justify-center px-3 h-8 rounded-[6px] bg-amber-500/15 text-amber-800 border border-amber-500/30 font-label text-label-sm hover:bg-amber-500/25 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                                   >
-                                    Bỏ lượt
+                                    Khôi phục lượt
                                   </button>
-                                )}
-                              </>
+                                )
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void runDispatchAction(
+                                        item.appointmentId,
+                                        async () => {
+                                          const callRes = await executeMutation(() =>
+                                            callQueueByPosition(
+                                              hospitalId,
+                                              `${item.windowDate}T00:00:00+07:00`,
+                                              item.queuePosition!,
+                                            ),
+                                          );
+                                          if (callRes && typeof callRes === 'object' && 'failed' in callRes && callRes.failed) {
+                                            return callRes;
+                                          }
+                                          return executeMutation(() =>
+                                            transitionAppointmentStatus(
+                                              hospitalId,
+                                              item.appointmentId,
+                                              'IN_PROGRESS',
+                                              'Nhân viên gọi số vào khám',
+                                            ),
+                                          );
+                                        },
+                                        `Đã gọi số ${queueNumber} (${item.patientName}).`,
+                                      )
+                                    }
+                                    className="inline-flex items-center justify-center px-3 h-8 rounded-[6px] bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                  >
+                                    Gọi số {queueNumber}
+                                  </button>
+                                  {item.queueEntryId && (
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        void runDispatchAction(
+                                          item.appointmentId,
+                                          () =>
+                                            executeMutation(() => skipQueueEntry(hospitalId, item.queueEntryId!)),
+                                          `Đã bỏ lượt ${queueNumber} (${item.patientName}).`,
+                                        )
+                                      }
+                                      className="inline-flex items-center justify-center px-2.5 h-8 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                    >
+                                      Bỏ lượt
+                                    </button>
+                                  )}
+                                </>
+                              )
                             )}
                             {item.status === 'BOOKED' && (
                               <>
@@ -653,10 +746,10 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                           executeMutation(() =>
                                             handleLateArrival(hospitalId, item.appointmentId, 'MOVE_TO_END'),
                                           ),
-                                        `Đã tiếp nhận trễ và xếp ${item.bookingCode} vào cuối hàng đợi.`,
+                                        `Đã tiếp nhận trễ và xếp ${item.patientName} vào cuối hàng đợi.`,
                                       )
                                     }
-                                    className="px-2.5 py-1.5 rounded-md bg-amber-500/15 text-amber-800 border border-amber-500/30 font-label text-label-sm hover:bg-amber-500/25 cursor-pointer disabled:opacity-50"
+                                    className="inline-flex items-center justify-center px-2.5 h-8 rounded-[6px] bg-amber-500/15 text-amber-800 border border-amber-500/30 font-label text-label-sm hover:bg-amber-500/25 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                                   >
                                     Nhận trễ (cuối hàng)
                                   </button>
@@ -671,10 +764,10 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                           executeMutation(() =>
                                             staffCheckInAppointment(hospitalId, item.appointmentId),
                                           ),
-                                        `Đã check-in ${item.bookingCode} vào hàng đợi.`,
+                                        `Đã check-in ${item.patientName} vào hàng đợi.`,
                                       )
                                     }
-                                    className="px-2.5 py-1.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50"
+                                    className="inline-flex items-center justify-center px-2.5 h-8 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-sm hover:bg-surface-container cursor-pointer disabled:opacity-50 whitespace-nowrap"
                                   >
                                     Check-in
                                   </button>
@@ -699,10 +792,10 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                             'Nhân viên đánh dấu vắng mặt',
                                           ),
                                         ),
-                                      `Đã đánh dấu NO_SHOW cho ${item.bookingCode}.`,
+                                      `Đã đánh dấu NO_SHOW cho ${item.patientName}.`,
                                     )
                                   }
-                                  className="px-2.5 py-1.5 rounded-md bg-error-container text-on-error-container font-label text-label-sm hover:opacity-90 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="inline-flex items-center justify-center px-2.5 h-8 rounded-[6px] bg-error-container text-on-error-container font-label text-label-sm hover:opacity-90 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
                                 >
                                   NO_SHOW
                                 </button>
@@ -713,7 +806,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                                     setCancelTarget(item);
                                     setCancelReason('');
                                   }}
-                                  className="px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-error font-label text-label-sm hover:bg-error-container/40 cursor-pointer disabled:opacity-50"
+                                  className="inline-flex items-center justify-center px-2.5 h-8 rounded-[6px] border border-outline-variant bg-surface-container-lowest text-error font-label text-label-sm hover:bg-error-container/40 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                                 >
                                   Hủy lịch
                                 </button>
@@ -724,7 +817,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                               onClick={() => {
                                 void openHistoryModal(item);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label text-label-sm hover:bg-surface-container-low cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label text-label-sm hover:bg-surface-container-low cursor-pointer justify-center whitespace-nowrap"
                             >
                               <History size={13} aria-hidden="true" />
                               <span>Lịch sử</span>
@@ -742,7 +835,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
 
         {cancelTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg w-full max-w-md flex flex-col gap-gutter-md shadow-lg">
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg w-full max-w-md flex flex-col gap-gutter-md shadow-lg">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline text-title-md text-on-surface">
                   Hủy lịch khám {cancelTarget.bookingCode}
@@ -750,7 +843,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                 <button
                   type="button"
                   onClick={() => setCancelTarget(null)}
-                  className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container"
+                  className="inline-flex items-center justify-center h-8 w-8 rounded-[6px] text-on-surface-variant hover:bg-surface-container"
                   aria-label="Đóng"
                 >
                   <X size={18} />
@@ -765,13 +858,13 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.currentTarget.value)}
                 placeholder="VD: Bác sĩ nghỉ đột xuất / Đổi lịch theo yêu cầu bệnh nhân..."
-                className="w-full rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                className="w-full rounded-[6px] border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setCancelTarget(null)}
-                  className="px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface cursor-pointer"
+                  className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface cursor-pointer whitespace-nowrap"
                 >
                   Đóng
                 </button>
@@ -780,7 +873,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                   onClick={() => {
                     void submitStaffCancel();
                   }}
-                  className="px-gutter-md py-2 rounded-md bg-error text-on-error font-label text-label-md cursor-pointer"
+                  className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] bg-error text-on-error font-label text-label-md cursor-pointer whitespace-nowrap"
                 >
                   Xác nhận hủy
                 </button>
@@ -791,7 +884,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
 
         {historyTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg w-full max-w-lg flex flex-col gap-gutter-md shadow-lg max-h-[80vh]">
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg w-full max-w-lg flex flex-col gap-gutter-md shadow-lg max-h-[80vh]">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline text-title-md text-on-surface">
                   Lịch sử trạng thái · {historyTarget.bookingCode}
@@ -799,7 +892,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                 <button
                   type="button"
                   onClick={() => setHistoryTarget(null)}
-                  className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container"
+                  className="inline-flex items-center justify-center h-8 w-8 rounded-[6px] text-on-surface-variant hover:bg-surface-container"
                   aria-label="Đóng"
                 >
                   <X size={18} />
@@ -814,7 +907,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                   historyItems.map((h) => (
                     <div
                       key={h.id}
-                      className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-1"
+                      className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-label text-label-md text-on-surface">
@@ -882,12 +975,12 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.currentTarget.value)}
-              className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-1.5 font-mono text-mono-sm text-on-surface"
+              className="rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 h-9 font-mono text-mono-sm text-on-surface"
             />
           </label>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
           <h2 className="font-headline text-title-md text-on-surface">Ca trực bác sĩ</h2>
           {loading && schedules.length === 0 ? (
             <p className="font-body text-body-md text-on-surface-variant">Đang tải lịch trực...</p>
@@ -902,11 +995,11 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
-                    <th className="py-2.5 pr-4">Bác sĩ</th>
-                    <th className="py-2.5 pr-4">Ca trực</th>
-                    <th className="py-2.5 pr-4">Khung giờ</th>
-                    <th className="py-2.5 text-right">Trạng thái</th>
+                  <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                    <th className="py-2.5 px-4 text-center">Bác sĩ</th>
+                    <th className="py-2.5 px-4 text-center">Ca trực</th>
+                    <th className="py-2.5 px-4 text-center">Khung giờ</th>
+                    <th className="py-2.5 text-center">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container font-body text-body-sm">
@@ -938,7 +1031,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
           )}
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
             <h2 className="font-headline text-title-md text-on-surface">Khung tiếp nhận theo dịch vụ</h2>
             <div className="sm:w-80">
@@ -963,7 +1056,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
               {receptionWindows.map((win) => (
                 <div
                   key={win.id}
-                  className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1.5"
+                  className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-mono-md text-on-surface tabular-nums">
@@ -998,7 +1091,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
           </p>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
           <div className="flex items-center gap-2 text-primary font-label text-label-md">
             <Building2 size={18} aria-hidden="true" />
             <span>Chuyên khoa ({departments.length})</span>
@@ -1010,7 +1103,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
               {departments.map((dept) => (
                 <span
                   key={dept.id}
-                  className="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface"
+                  className="px-3 py-1.5 rounded-[8px] border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface"
                 >
                   {dept.code} — {dept.name}
                 </span>
@@ -1019,18 +1112,18 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
           )}
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
           <h2 className="font-headline text-title-md text-on-surface">Dịch vụ &amp; Giá tham khảo ({services.length})</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
-                  <th className="py-2.5 pr-4">Mã</th>
-                  <th className="py-2.5 pr-4">Tên dịch vụ</th>
-                  <th className="py-2.5 pr-4">Khoa</th>
-                  <th className="py-2.5 pr-4">Thời lượng</th>
-                  <th className="py-2.5 pr-4">Giá</th>
-                  <th className="py-2.5 text-right">Chọn bác sĩ</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                  <th className="py-2.5 px-4 text-center">Mã</th>
+                  <th className="py-2.5 px-4 text-center">Tên dịch vụ</th>
+                  <th className="py-2.5 px-4 text-center">Khoa</th>
+                  <th className="py-2.5 px-4 text-center">Thời lượng</th>
+                  <th className="py-2.5 px-4 text-center">Giá</th>
+                  <th className="py-2.5 text-center">Chọn bác sĩ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container font-body text-body-sm">
@@ -1079,7 +1172,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
         </p>
       </div>
 
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg w-full">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-lg w-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm pb-gutter-md border-b border-surface-container">
           <div className="flex items-center gap-2 text-primary font-label text-label-md">
             <ShieldCheck size={18} aria-hidden="true" />
@@ -1103,27 +1196,27 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Đặt trước tối đa</span>
             <span className="font-headline text-title-lg text-on-surface">{policy?.bookingAdvanceDays ?? 30} ngày</span>
           </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Check-in sớm tối đa</span>
             <span className="font-headline text-title-lg text-on-surface">{policy?.checkinEarlyMin ?? 30} phút</span>
           </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Check-in trễ tối đa</span>
             <span className="font-headline text-title-lg text-on-surface">{policy?.checkinLateMin ?? 15} phút</span>
           </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Hạn hủy lịch trước giờ hẹn</span>
             <span className="font-headline text-title-lg text-on-surface">{policy?.cancelCutoffMin ?? 120} phút</span>
           </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Đánh dấu vắng mặt (No-show)</span>
             <span className="font-headline text-title-lg text-on-surface">{policy?.noShowAfterMin ?? 30} phút</span>
           </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
+          <div className="rounded-[8px] border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Đặt vượt sức chứa</span>
             <span className="font-headline text-title-lg text-on-surface">
               {policy?.allowOverbooking ? `Bật (${policy.overbookingLimitPct}%)` : 'Đang tắt'}

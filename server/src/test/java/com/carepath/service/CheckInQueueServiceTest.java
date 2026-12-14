@@ -337,6 +337,47 @@ class CheckInQueueServiceTest {
         assertEquals(QueueStatus.SKIPPED, entry.getStatus());
     }
 
+    @Test
+    void restoreMovesSkippedEntryToEndWhenOthersExistAfterIt() {
+        setStartInMinutes(0);
+        appointment.setStatus(AppointmentStatus.WAITING);
+        QueueEntryEntity entry = queueEntry(2, QueueStatus.SKIPPED);
+        stubCompletionLookup(entry);
+        when(queue.findLastPosition(hospital.getId(), entry.getQueueDate())).thenReturn(5);
+
+        var restored = service.restoreQueueEntry(hospital.getId(), entry.getId().toString());
+        assertEquals(QueueStatus.WAITING, restored.status());
+        assertEquals(6, restored.queuePosition());
+        assertEquals(6, entry.getQueuePosition());
+        verify(hospitalAccess).requireAppointmentStaff(hospital.getId());
+    }
+
+    @Test
+    void restoreKeepsPositionWhenAlreadyLastInQueue() {
+        setStartInMinutes(0);
+        appointment.setStatus(AppointmentStatus.WAITING);
+        QueueEntryEntity entry = queueEntry(1, QueueStatus.SKIPPED);
+        stubCompletionLookup(entry);
+        when(queue.findLastPosition(hospital.getId(), entry.getQueueDate())).thenReturn(1);
+
+        var restored = service.restoreQueueEntry(hospital.getId(), entry.getId().toString());
+        assertEquals(QueueStatus.WAITING, restored.status());
+        assertEquals(1, restored.queuePosition());
+        assertEquals(1, entry.getQueuePosition());
+    }
+
+    @Test
+    void restoreRejectsNonSkippedEntry() {
+        setStartInMinutes(0);
+        appointment.setStatus(AppointmentStatus.WAITING);
+        QueueEntryEntity entry = queueEntry(2, QueueStatus.WAITING);
+        stubCompletionLookup(entry);
+
+        AppException error = assertThrows(AppException.class,
+                () -> service.restoreQueueEntry(hospital.getId(), entry.getId().toString()));
+        assertEquals(ErrorCode.QUEUE_ENTRY_NOT_RESTORABLE, error.getErrorCode());
+    }
+
     private void stubCompletionLookup(QueueEntryEntity entry) {
         QueueEntryScope scope = mock(QueueEntryScope.class);
         when(scope.getHospitalId()).thenReturn(hospital.getId());

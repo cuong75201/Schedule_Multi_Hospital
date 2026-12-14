@@ -1,0 +1,242 @@
+================================================================================
+NỘI DUNG THUYẾT TRÌNH DỰ ÁN: CAREPATH
+Nền tảng đặt lịch khám & điều phối tiếp nhận đa bệnh viện
+MSSV: 3123560027
+================================================================================
+
+--------------------------------------------------------------------------------
+MỞ ĐẦU (Gợi ý lời dẫn)
+--------------------------------------------------------------------------------
+Chào thầy/cô và các bạn. Hôm nay em xin trình bày dự án CarePath — một nền tảng
+đặt lịch khám bệnh và điều phối tiếp nhận đa bệnh viện, được xây dựng theo kiến
+trúc web hiện đại với Spring Boot và React.
+
+
+================================================================================
+1. ỨNG DỤNG LÀM GÌ?
+================================================================================
+
+* Bài toán thực tế:
+  - Bệnh nhân hiện nay phải tra cứu và đặt lịch rời rạc ở từng bệnh viện khác
+    nhau, khó biết trước giá dịch vụ, khung giờ còn trống và thường phải xếp
+    hàng chờ đợi lâu.
+  - Phía bệnh viện khó kiểm soát lưu lượng tiếp nhận theo khung giờ, thường gặp
+    tình trạng bệnh nhân đặt lịch rồi vắng mặt (no-show), đồng thời khó đối soát
+    doanh thu giữa thanh toán trực tuyến và thu tiền mặt tại quầy.
+
+* CarePath giải quyết bài toán gì?
+  - CarePath kết nối bệnh nhân với nhiều bệnh viện đối tác trên một nền tảng
+    thống nhất.
+  - Bệnh nhân có thể tra cứu theo bệnh viện, chuyên khoa, dịch vụ hoặc bác sĩ,
+    sau đó đặt lịch, theo dõi, đổi hoặc hủy lịch theo đúng chính sách của từng
+    cơ sở.
+  - Điểm khác biệt trong mô hình nghiệp vụ: CarePath đặt lịch theo "Khung tiếp
+    nhận" (Reception Window) có cấu hình sức chứa (một khung nhận nhiều bệnh
+    nhân), coi giờ đăng ký là thời gian tiếp nhận dự kiến chứ không cam kết cứng
+    giờ bác sĩ khám. Nhờ vậy, bệnh viện vẫn giữ toàn quyền chủ động về năng lực
+    tiếp nhận, xếp hàng ưu tiên sau check-in và quy trình chuyên môn thực tế.
+  - Hỗ trợ trọn vẹn vòng đời lịch hẹn:
+    BOOKED (Đã đặt) -> CHECKED_IN (Đã đến quầy) -> WAITING (Chờ khám)
+    -> IN_PROGRESS (Đang khám) -> COMPLETED (Hoàn thành)
+    (Kèm các nhánh ngoại lệ: RESCHEDULED - Đổi lịch, CANCELLED - Hủy lịch,
+    NO_SHOW - Vắng mặt).
+
+
+================================================================================
+2. CÓ NHỮNG NHÓM NGƯỜI DÙNG NÀO? CHỨC NĂNG CỦA TỪNG NHÓM LÀ GÌ?
+================================================================================
+
+Hệ thống phân chia thành 4 nhóm người dùng rõ ràng, hỗ trợ mô hình đa vai trò
+(một tài khoản UserAccount có thể vừa là Bệnh nhân, vừa là Nhân viên hoặc Quản
+trị viên tại một hay nhiều bệnh viện thông qua bảng HospitalStaff):
+
+2.1. Bệnh nhân (USER)
+  - Đăng ký tài khoản, xác thực Email bằng mã OTP hoặc đăng nhập nhanh qua
+    Google OAuth2.
+  - Tra cứu danh sách bệnh viện, chuyên khoa, dịch vụ khám, bảng giá, bác sĩ và
+    các khung tiếp nhận còn chỗ.
+  - Đặt nhiều lịch hẹn tại các bệnh viện khác nhau; chủ động đổi lịch hoặc hủy
+    lịch theo chính sách từng bệnh viện.
+  - Lựa chọn thanh toán trực tuyến qua VNPay hoặc thanh toán tiền mặt tại quầy.
+  - Quản lý hồ sơ bệnh nhân cá nhân và theo dõi lịch sử, trạng thái lịch hẹn.
+
+2.2. Nhân viên Bệnh viện (STAFF - Tiếp đón & Điều phối)
+  - Tiếp đón và xác nhận Check-in cho bệnh nhân khi đến quầy.
+  - Tự động cấp số thứ tự vào hàng đợi khám (QueueEntry).
+  - Điều phối hàng đợi thực tế: gọi số tiếp theo, bỏ lượt, gắn cờ ưu tiên tiếp
+    nhận cho các ca cần thiết.
+  - Cập nhật tiến trình khám (Đang khám / Hoàn thành), xử lý ca đến trễ, hủy
+    lịch có lý do và xác nhận thu tiền mặt tại quầy.
+
+2.3. Quản trị Bệnh viện (ADMIN - Quản trị từng cơ sở)
+  - Quản lý thông tin bệnh viện, chuyên khoa (Department), danh mục dịch vụ &
+    bảng giá (Service).
+  - Quản lý đội ngũ nhân sự (Staff), bác sĩ (Doctor), lịch trực (DoctorSchedule)
+    và mở các khung tiếp nhận (ReceptionWindow) kèm sức chứa.
+  - Thiết lập Chính sách vận hành (HospitalPolicy): áp dụng mặc định cho toàn
+    bệnh viện hoặc ghi đè riêng từng dịch vụ (số ngày đặt trước, hạn hủy lịch,
+    thời gian check-in sớm/trễ, thời gian đánh dấu vắng mặt, chặn đặt trùng,
+    tỷ lệ đặt vượt sức chứa %).
+  - Theo dõi tài chính & Ví bệnh viện (HospitalWallet): xem doanh thu VNPay và
+    tiền mặt tại quầy, lịch sử biến động ví (WalletTransaction), hoàn tiền, tạo
+    yêu cầu rút tiền (WithdrawalRequest), thanh toán hóa đơn tháng và xem nhật
+    ký kiểm toán (Audit Log).
+
+2.4. Quản trị Nền tảng (SUPERADMIN)
+  - Quản lý toàn bộ danh sách bệnh viện đối tác (kích hoạt, tạm ngưng, theo dõi
+    hoạt động).
+  - Quản lý tài khoản người dùng và phân quyền nhân sự cho các bệnh viện.
+  - Cấu hình bậc phí nền tảng (FeeTierConfig) và cảnh báo công nợ
+    (DebtAlertConfig).
+  - Tổng hợp, phát hành và theo dõi hóa đơn phí nền tảng định kỳ theo tháng
+    (MonthlyInvoice).
+  - Duyệt giải ngân các yêu cầu rút tiền từ ví của các bệnh viện và giám sát
+    toàn bộ giao dịch thanh toán trên hệ thống.
+
+
+================================================================================
+3. HỆ THỐNG GỒM NHỮNG THÀNH PHẦN NÀO, LÀM GÌ VÀ KẾT NỐI VỚI NHAU NHƯ THẾ NÀO?
+================================================================================
+
+3.1. Các thành phần chính trong hệ thống (5 thành phần)
+  1) Web Client (Frontend SPA - React + TypeScript + Vite):
+     - Cung cấp 4 cổng giao diện tương ứng 4 vai trò (22 trang màn hình).
+     - Gửi yêu cầu dữ liệu và nhận phản hồi JSON từ Backend, đính kèm JWT Token
+       trong header Authorization.
+
+  2) Nginx Reverse Proxy (khi chạy Docker):
+     - Phục vụ file tĩnh của Frontend ở cổng 3000 và tự động chuyển tiếp mọi
+       request có tiền tố `/api/` sang Backend ở cổng 8080.
+
+  3) Backend API Server (Spring Boot - Java 25):
+     - Đóng vai trò bộ não xử lý toàn bộ nghiệp vụ, tổ chức theo kiến trúc phân
+       lớp: Controller (16) -> Service (17) -> Repository (JPA) -> Database.
+     - Đảm nhiệm xác thực/phân quyền (Stateless JWT + Multi-tenant RBAC), kiểm
+       tra chính sách, khóa sức chứa, xử lý thanh toán/ví và chạy các tác vụ nền
+       (AutoNoShowScheduler).
+
+  4) PostgreSQL 17 (Cơ sở dữ liệu quan hệ chính):
+     - Lưu trữ toàn bộ dữ liệu nghiệp vụ với 30 bảng/Entity: bệnh viện, khoa,
+       dịch vụ, bác sĩ, khung tiếp nhận, bộ đếm sức chứa, lịch hẹn, lịch sử
+       trạng thái, hàng đợi, thanh toán, ví, sổ cái giao dịch, hóa đơn tháng,
+       yêu cầu rút tiền và nhật ký kiểm toán.
+
+  5) Redis 7 (In-memory Store) & Các dịch vụ bên ngoài:
+     - Redis: Lưu mã OTP xác thực email (dạng băm HMAC), quản lý thời gian hết
+       hạn (TTL 5 phút), đếm số lần nhập sai (tối đa 5 lần) và thời gian chờ gửi
+       lại (cooldown 60 giây).
+     - VNPay Sandbox API 2.1.0: Cổng thanh toán trực tuyến (kèm Mock Gateway nội
+       bộ để chạy demo local).
+     - Google OAuth2: Xác thực đăng nhập 1 chạm bằng tài khoản Google.
+     - SMTP Mail (Spring Mail): Gửi email chứa mã OTP xác thực cho người dùng.
+
+3.2. Cách các thành phần kết nối với nhau (3 luồng tương tác chính)
+  - Luồng 1 — Đăng ký & Xác thực OTP:
+    Client -> Backend API -> Backend băm OTP bằng HMAC và gọi Lua Script lưu vào
+    Redis (TTL 5 phút, cooldown 60s) -> Backend gọi SMTP gửi email -> Người dùng
+    nhập OTP -> Redis kiểm tra nguyên tử (đúng thì xóa, sai quá 5 lần tự hủy) ->
+    Backend cấp Stateless JWT trả về Client.
+
+  - Luồng 2 — Đặt lịch khám & Kiểm soát sức chứa:
+    Client gửi yêu cầu đặt lịch kèm JWT -> Backend kiểm tra quyền và xác thực
+    email -> BookingService đối chiếu HospitalPolicy theo đúng múi giờ của bệnh
+    viện (ZoneId) -> Tăng `bookedCount` trên `CapacityCounter` trong PostgreSQL
+    (có Optimistic Lock `@Version`) -> Tạo `Appointment` ở trạng thái BOOKED và
+    ghi `AppointmentStatusHistory`.
+
+  - Luồng 3 — Thanh toán VNPay & Ví ký quỹ (Escrow):
+    Client chọn thanh toán online -> Backend (`VnpayGateway`) tạo URL có chữ ký
+    HMAC-SHA512 -> Người dùng thanh toán trên VNPay -> VNPay trả kết quả qua
+    Return URL (và IPN Webhook) -> Backend xác thực chữ ký -> Lưu sự kiện
+    `PaymentWebhookEvent` và giữ tiền trung gian -> Khi bệnh nhân Check-in /
+    Hoàn thành khám / Vắng mặt (No-Show), hệ thống tự động giải ngân tiền vào
+    `HospitalWallet` và ghi sổ cái `WalletTransaction`.
+
+
+================================================================================
+4. CÔNG NGHỆ SỬ DỤNG TRONG DỰ ÁN
+================================================================================
+
+* Frontend:
+  - React 19, TypeScript 7, Vite 8
+  - Tailwind CSS 4, Lucide React (Icons)
+  - React Router 8, Axios
+  - @react-oauth/google (Đăng nhập Google), Oxlint
+
+* Backend:
+  - Java 25, Spring Boot 4.2.0, Maven
+  - Spring WebMVC, Spring Data JPA (Hibernate)
+  - Spring Security (OAuth2 Resource Server + Stateless JWT với JJWT 0.12.5)
+  - MapStruct 1.6.3 & Lombok, Bean Validation
+  - Spring Mail (SMTP), Springdoc OpenAPI 3 (Swagger UI)
+
+* Cơ sở dữ liệu & Bộ nhớ đệm:
+  - PostgreSQL 17
+  - Redis 7 (Spring Data Redis + Redis Lua Script)
+
+* Tích hợp & Hạ tầng triển khai:
+  - Cổng thanh toán VNPay API 2.1.0 (HMAC-SHA512) + Mock Gateway fallback
+  - Google OAuth2
+  - Docker & Docker Compose, Nginx Reverse Proxy
+
+
+================================================================================
+5. ĐIỂM NỔI BẬT ĐÁNG "KHOE" (TECHNICAL & BUSINESS HIGHLIGHTS)
+================================================================================
+
+1) Chống Race Condition & Đặt vượt sức chứa (Concurrency Control):
+   - Sử dụng Optimistic Locking (`@Version`) trên `CapacityCounterEntity` để đảm
+     bảo nhiều bệnh nhân đặt cùng 1 khung giờ không bao giờ vượt sức chứa cho
+     phép.
+   - Sử dụng Pessimistic Row Locking (`findByIdForUpdate`) tại các thao tác nhạy
+     cảm như Check-in tại quầy và quét tự động No-Show để tránh xung đột trạng
+     thái.
+
+2) Bảo mật OTP bằng Redis Lua Script nguyên tử (Atomic):
+   - Không lưu OTP dạng văn bản thuần mà băm bằng HMAC trong Redis Hash.
+   - Toàn bộ logic kiểm tra OTP, tăng số lần sai và tự động hủy khi sai >= 5 lần
+     được thực thi nguyên tử trong 1 Lua Script, kết hợp `SETNX` cooldown 60 giây
+     chống spam và brute-force.
+
+3) Bộ máy Chính sách 2 tầng linh hoạt (Policy Engine):
+   - Mỗi bệnh viện tự cấu hình chính sách mặc định, đồng thời ghi đè riêng cho
+     từng dịch vụ cụ thể (hạn đặt trước, hạn hủy, cửa sổ check-in sớm/trễ, thời
+     gian no-show, chống đặt trùng, ưu tiên tiếp nhận, tỷ lệ đặt vượt %).
+
+4) Tự động đánh dấu vắng mặt theo Múi giờ từng bệnh viện (Auto No-Show):
+   - `AutoNoShowScheduler` chạy nền mỗi 60 giây (`@Scheduled`), tự tính hạn chót
+     theo đúng `ZoneId` của từng bệnh viện, khóa dòng dữ liệu, chuyển trạng thái
+     sang `NO_SHOW`, lưu lịch sử và tự động giải ngân tiền thanh toán online vào
+     ví bệnh viện.
+
+5) Mô hình Ví Ký Quỹ (Escrow Wallet), Hóa đơn bậc thang & Đối soát minh bạch:
+   - Tách bạch hoàn toàn dòng tiền: tiền thanh toán online đi qua ví bệnh viện
+     (có sổ cái `WalletTransaction` từng giao dịch) và rút tiền theo quy trình
+     duyệt của Super Admin; tiền mặt tại quầy không đi qua ví.
+   - Hỗ trợ tính phí nền tảng theo bậc (`FeeTierConfig`), xuất hóa đơn định kỳ
+     theo tháng (`MonthlyInvoice`) và cấu hình cảnh báo công nợ.
+
+6) Tích hợp VNPay chuẩn bảo mật & linh hoạt khi Demo:
+   - Ký số HMAC-SHA512, kiểm tra chữ ký bằng `MessageDigest.isEqual` (constant-
+     time) để chống timing attack, hỗ trợ cả Return URL và IPN Webhook kèm bảng
+     lưu `PaymentWebhookEvent` phục vụ đối soát.
+   - Có sẵn Mock Gateway tự động kích hoạt khi chạy môi trường local không cần
+     merchant key thật.
+
+7) Kiến trúc Multi-Tenant chặt chẽ, Audit đầy đủ & Quy mô hoàn thiện:
+   - Cô lập dữ liệu theo từng bệnh viện (`HospitalAccess`), ghi nhận đầy đủ
+     `AuditLogEntity` và `AppointmentStatusHistoryEntity`, tự động sinh tài liệu
+     API qua Swagger/OpenAPI.
+   - Quy mô hoàn chỉnh: 105 REST API Endpoints, 16 Controllers, 17 Services,
+     30 JPA Entities, 22 trang giao diện SPA cho đầy đủ 4 vai trò.
+
+
+--------------------------------------------------------------------------------
+KẾT THÚC (Gợi ý lời kết)
+--------------------------------------------------------------------------------
+Tóm lại, CarePath không chỉ dừng lại ở bài toán CRUD đặt lịch khám cơ bản mà đã
+giải quyết trọn vẹn các bài toán thực tế của một nền tảng y tế đa bệnh viện: từ
+đặt lịch có kiểm soát sức chứa đồng thời, điều phối hàng đợi tại quầy, chính
+sách động theo từng bệnh viện đến thanh toán VNPay và ví đối soát minh bạch.
+Cảm ơn thầy/cô và các bạn đã lắng nghe. Em xin sẵn sàng demo và giải đáp câu hỏi!
+================================================================================

@@ -8,13 +8,16 @@ export const formatDateTime = (iso: string | null) =>
   iso ? new Date(iso.split('[')[0]).toLocaleString('vi-VN') : '—';
 
 export const inputClass =
-  'rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none';
+  'h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none';
 
 export const primaryButton =
-  'rounded-md bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary hover:bg-primary-container disabled:opacity-60';
+  'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-primary px-3.5 font-label text-label-md text-on-primary transition-colors duration-state-change hover:bg-primary-container cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
+
+export const secondaryButton =
+  'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3.5 font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container-low cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
 
 export const smallButton =
-  'rounded-md border border-outline-variant bg-surface-container-low px-2.5 py-1.5 font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-60';
+  'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-outline-variant bg-surface-container-low px-2.5 font-label text-label-sm text-on-surface transition-colors duration-state-change hover:bg-surface-container cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Tải dữ liệu một lần theo `key` (đổi key hoặc gọi reload() để tải lại). */
 export function useLoad<T>(fetcher: (signal: AbortSignal) => Promise<Response<T>>, key: string) {
@@ -68,7 +71,7 @@ export function Notice({ message }: { message: ActionMessage }) {
   return (
     <p
       role="status"
-      className={`rounded-md p-gutter-sm font-body text-body-sm ${
+      className={`rounded-[6px] p-gutter-sm font-body text-body-sm ${
         message.ok ? 'bg-success-container text-on-success-container' : 'bg-error-container text-on-error-container'
       }`}
     >
@@ -101,12 +104,12 @@ export function TableShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface-container-lowest">
+    <div className="overflow-x-auto rounded-[8px] border border-outline-variant bg-surface-container-lowest">
       <table className="w-full border-collapse text-left font-body text-body-sm">
         <thead>
-          <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
+          <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
             {headers.map((h) => (
-              <th key={h.label} className={`px-4 py-3 ${h.right ? 'text-right' : ''}`}>
+              <th key={h.label} className="px-4 py-3 text-center">
                 {h.label}
               </th>
             ))}

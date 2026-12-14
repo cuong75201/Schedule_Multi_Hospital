@@ -56,5 +56,8 @@ export type HospitalDispatchItem = {
   queuePosition: number | null;
   queueStatus: QueueStatus | null;
   paymentStatus: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED' | null;
+  paymentMethod: 'ONLINE_GATEWAY' | 'CASH_AT_COUNTER' | 'BANK_TRANSFER' | null;
+  paymentChannel: 'ONLINE' | 'COUNTER' | null;
+  paymentProvider: string | null;
   price: number | null;
 };

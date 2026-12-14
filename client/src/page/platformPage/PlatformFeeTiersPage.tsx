@@ -98,7 +98,7 @@ export default function PlatformFeeTiersPage() {
         <button
           type="button"
           onClick={reload}
-          className="inline-flex items-center justify-center gap-2 px-gutter-md py-2.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors self-start sm:self-auto shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-3.5 h-9 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors self-start sm:self-auto shrink-0 cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className="w-4 h-4 text-on-surface-variant" />
           <span>Làm mới</span>
@@ -107,40 +107,40 @@ export default function PlatformFeeTiersPage() {
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Số bậc phí</span>
-            <span className="w-8 h-8 rounded-md bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
               <Layers className="w-4 h-4" />
             </span>
           </div>
           <span className="font-headline text-headline-md text-on-surface tabular-nums">{rows.length}</span>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Tỷ lệ thấp nhất</span>
-            <span className="w-8 h-8 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-success-container text-on-success-container flex items-center justify-center shrink-0">
               <TrendingDown className="w-4 h-4" />
             </span>
           </div>
           <span className="font-mono text-headline-md text-success tabular-nums">{minRate}%</span>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Tỷ lệ cao nhất</span>
-            <span className="w-8 h-8 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
               <Percent className="w-4 h-4" />
             </span>
           </div>
           <span className="font-mono text-headline-md text-primary tabular-nums">{maxRate}%</span>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Áp dụng từ</span>
-            <span className="w-8 h-8 rounded-md bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
               <Calendar className="w-4 h-4" />
             </span>
           </div>
@@ -151,14 +151,14 @@ export default function PlatformFeeTiersPage() {
       </div>
 
       {failed && (
-        <div role="alert" className="px-4 py-3 rounded-lg bg-error-container text-on-error-container font-body text-body-sm">
+        <div role="alert" className="px-4 py-3 rounded-[8px] bg-error-container text-on-error-container font-body text-body-sm">
           Không tải được bảng bậc phí.
         </div>
       )}
       <Notice message={message} />
 
       {/* Tiers Editor Card */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col">
+      <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant overflow-hidden flex flex-col">
         <div className="p-gutter-md border-b border-surface-container flex flex-wrap items-center justify-between gap-gutter-md">
           <div>
             <h2 className="font-headline text-title-md text-on-surface">Bảng bậc phí theo doanh thu tháng</h2>
@@ -178,7 +178,7 @@ export default function PlatformFeeTiersPage() {
                 { max: '', rate: '3' },
               ])
             }
-            className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-low hover:bg-surface-container font-label text-label-sm text-on-surface transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] border border-outline-variant bg-surface-container-low hover:bg-surface-container font-label text-label-sm text-on-surface transition-colors cursor-pointer justify-center whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>Thêm bậc</span>
@@ -188,12 +188,12 @@ export default function PlatformFeeTiersPage() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left font-body text-body-md">
             <thead>
-              <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                <th scope="col" className="px-4 py-3 w-24">Bậc</th>
-                <th scope="col" className="px-4 py-3">Doanh thu từ</th>
-                <th scope="col" className="px-4 py-3">Đến (VND)</th>
-                <th scope="col" className="px-4 py-3">Tỷ lệ phí (%)</th>
-                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
+              <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                <th scope="col" className="px-4 py-3 w-24 text-center">Bậc</th>
+                <th scope="col" className="px-4 py-3 text-center">Doanh thu từ</th>
+                <th scope="col" className="px-4 py-3 text-center">Đến (VND)</th>
+                <th scope="col" className="px-4 py-3 text-center">Tỷ lệ phí (%)</th>
+                <th scope="col" className="px-4 py-3 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
@@ -209,7 +209,7 @@ export default function PlatformFeeTiersPage() {
                   </td>
                   <td className="px-4 py-3">
                     {i === rows.length - 1 ? (
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-surface-container-low font-body text-body-sm text-on-surface-variant">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-surface-container-low font-body text-body-sm text-on-surface-variant">
                         Trở lên (không giới hạn)
                       </span>
                     ) : (
@@ -220,7 +220,7 @@ export default function PlatformFeeTiersPage() {
                         placeholder="Nhập mốc trên (VND)"
                         value={row.max}
                         onChange={(e) => update(i, { max: e.currentTarget.value })}
-                        className="h-10 w-48 px-3 rounded-md border border-outline-variant bg-surface-container-lowest font-mono text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="h-10 w-48 px-3 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-mono text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                     )}
                   </td>
@@ -234,7 +234,7 @@ export default function PlatformFeeTiersPage() {
                         aria-label={`Tỷ lệ phí bậc ${i + 1}`}
                         value={row.rate}
                         onChange={(e) => update(i, { rate: e.currentTarget.value })}
-                        className="h-10 w-24 px-3 rounded-md border border-outline-variant bg-surface-container-lowest font-mono text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="h-10 w-24 px-3 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-mono text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                       <span className="font-label text-label-md text-on-surface-variant">%</span>
                     </div>
@@ -244,7 +244,7 @@ export default function PlatformFeeTiersPage() {
                       type="button"
                       disabled={rows.length === 1}
                       onClick={() => setRows(rows.filter((_, idx) => idx !== i))}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-error hover:bg-error-container/50 font-label text-label-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] border border-outline-variant bg-surface-container-lowest text-error hover:bg-error-container/50 font-label text-label-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors justify-center whitespace-nowrap"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Xóa bậc</span>
@@ -264,7 +264,7 @@ export default function PlatformFeeTiersPage() {
             type="button"
             disabled={loading}
             onClick={() => void save()}
-            className="inline-flex items-center gap-2 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors disabled:opacity-50 cursor-pointer justify-center whitespace-nowrap"
           >
             <Save className="w-4 h-4" />
             <span>Lưu bảng phí</span>
@@ -273,9 +273,9 @@ export default function PlatformFeeTiersPage() {
       </div>
 
       {/* Live Fee Calculator Card */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+      <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
         <div className="flex items-start gap-3">
-          <span className="w-10 h-10 rounded-lg bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
+          <span className="w-10 h-10 rounded-[8px] bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
             <Calculator className="w-5 h-5" />
           </span>
           <div>
@@ -295,10 +295,10 @@ export default function PlatformFeeTiersPage() {
               step={1000000}
               value={sampleRevenue}
               onChange={(e) => setSampleRevenue(e.currentTarget.value)}
-              className="h-10 w-48 px-3 rounded-md border border-outline-variant bg-surface-container-low font-mono text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+              className="h-10 w-48 px-3 rounded-[6px] border border-outline-variant bg-surface-container-low font-mono text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </label>
-          <div className="rounded-lg bg-surface-container-low border border-outline-variant px-4 py-2 flex items-center gap-4">
+          <div className="rounded-[8px] bg-surface-container-low border border-outline-variant px-4 py-2 flex items-center gap-4">
             <div className="flex flex-col">
               <span className="font-label text-label-sm text-on-surface-variant">Áp dụng</span>
               <span className="font-mono text-label-md text-on-surface">

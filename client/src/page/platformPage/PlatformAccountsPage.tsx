@@ -134,7 +134,7 @@ export default function PlatformAccountsPage() {
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-md bg-primary px-gutter-md py-2.5 font-label text-label-md text-on-primary transition-colors duration-state-change hover:bg-primary-container sm:self-auto"
+          className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-[6px] bg-primary px-3.5 h-9 font-label text-label-md text-on-primary transition-colors duration-state-change hover:bg-primary-container sm:self-auto whitespace-nowrap"
         >
           <Plus size={18} aria-hidden="true" />
           <span>Tạo Super Admin</span>
@@ -146,10 +146,10 @@ export default function PlatformAccountsPage() {
         aria-label="Thống kê tài khoản hệ thống"
         className="grid grid-cols-1 items-stretch gap-gutter-md sm:grid-cols-2 xl:grid-cols-4"
       >
-        <div className="flex h-full flex-col justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex h-full flex-col justify-between gap-2 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Tổng tài khoản</span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary-soft text-on-primary-soft">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-primary-soft text-on-primary-soft">
               <Users size={18} aria-hidden="true" />
             </span>
           </div>
@@ -163,10 +163,10 @@ export default function PlatformAccountsPage() {
           </div>
         </div>
 
-        <div className="flex h-full flex-col justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex h-full flex-col justify-between gap-2 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Super Admin</span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-secondary-container text-on-secondary-container">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-secondary-container text-on-secondary-container">
               <ShieldCheck size={18} aria-hidden="true" />
             </span>
           </div>
@@ -180,10 +180,10 @@ export default function PlatformAccountsPage() {
           </div>
         </div>
 
-        <div className="flex h-full flex-col justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex h-full flex-col justify-between gap-2 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Người dùng (Bệnh nhân)</span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-success-container text-on-success-container">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-success-container text-on-success-container">
               <UserCheck size={18} aria-hidden="true" />
             </span>
           </div>
@@ -197,10 +197,10 @@ export default function PlatformAccountsPage() {
           </div>
         </div>
 
-        <div className="flex h-full flex-col justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <div className="flex h-full flex-col justify-between gap-2 rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Tài khoản bị khóa</span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-error-container text-on-error-container">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-error-container text-on-error-container">
               <Lock size={18} aria-hidden="true" />
             </span>
           </div>
@@ -218,7 +218,7 @@ export default function PlatformAccountsPage() {
       {!showCreateModal && <Notice message={message} />}
 
       {/* Accounts Table Card */}
-      <section className="flex flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest">
+      <section className="flex flex-col overflow-hidden rounded-[8px] border border-outline-variant bg-surface-container-lowest">
         {/* Filter Bar */}
         <div className="flex flex-col justify-between gap-gutter-md border-b border-surface-container p-gutter-md lg:flex-row lg:items-center">
           {/* Role Tabs */}
@@ -240,7 +240,7 @@ export default function PlatformAccountsPage() {
                     setTab(key);
                     setStatusFilter('ALL');
                   }}
-                  className={`cursor-pointer rounded-full px-3.5 py-1.5 font-label text-label-sm transition-colors duration-state-change ${
+                  className={`inline-flex items-center justify-center cursor-pointer rounded-[6px] px-3.5 h-8 font-label text-label-sm transition-colors duration-state-change whitespace-nowrap ${
                     active
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
@@ -275,7 +275,7 @@ export default function PlatformAccountsPage() {
                       ? 'Tìm username, họ tên, email, SĐT...'
                       : 'Tìm username, họ tên, email...'
                   }
-                  className="w-full rounded-md border border-outline-variant bg-surface-container-lowest py-1.5 pr-3 pl-9 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
+                  className="w-full rounded-[6px] border border-outline-variant bg-surface-container-lowest h-9 pr-3 pl-9 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
                 />
               </label>
               {tab === 'users' && (
@@ -290,7 +290,7 @@ export default function PlatformAccountsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.currentTarget.value as StatusFilter)}
-                className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-1.5 font-body text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
+                className="rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 h-9 font-body text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary-soft focus:outline-none"
               >
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="ACTIVE">Đang hoạt động</option>
@@ -305,13 +305,13 @@ export default function PlatformAccountsPage() {
           {tab === 'admins' ? (
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                  <th className="px-4 py-3">Tài khoản</th>
-                  <th className="px-4 py-3">Vai trò</th>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">Tạo lúc</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                  <th className="px-4 py-3 text-center">Tài khoản</th>
+                  <th className="px-4 py-3 text-center">Vai trò</th>
+                  <th className="px-4 py-3 text-center">Email</th>
+                  <th className="px-4 py-3 text-center">Tạo lúc</th>
+                  <th className="px-4 py-3 text-center">Trạng thái</th>
+                  <th className="px-4 py-3 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container font-body text-body-sm">
@@ -378,7 +378,7 @@ export default function PlatformAccountsPage() {
                               'Đã cập nhật trạng thái tài khoản.',
                             )
                           }
-                          className={`cursor-pointer font-label text-label-sm hover:underline disabled:cursor-not-allowed disabled:opacity-40 ${
+                          className={`inline-flex items-center justify-center cursor-pointer font-label text-label-sm hover:underline disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap ${
                             a.status === 'ACTIVE' ? 'text-error' : 'text-primary'
                           }`}
                         >
@@ -393,13 +393,13 @@ export default function PlatformAccountsPage() {
           ) : (
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                  <th className="px-4 py-3">Tài khoản</th>
-                  <th className="px-4 py-3">Vai trò</th>
-                  <th className="px-4 py-3">Email / SĐT</th>
-                  <th className="px-4 py-3">Xác thực OTP</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                  <th className="px-4 py-3 text-center">Tài khoản</th>
+                  <th className="px-4 py-3 text-center">Vai trò</th>
+                  <th className="px-4 py-3 text-center">Email / SĐT</th>
+                  <th className="px-4 py-3 text-center">Xác thực OTP</th>
+                  <th className="px-4 py-3 text-center">Trạng thái</th>
+                  <th className="px-4 py-3 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container font-body text-body-sm">
@@ -480,7 +480,7 @@ export default function PlatformAccountsPage() {
                               'Đã cập nhật trạng thái tài khoản.',
                             )
                           }
-                          className={`cursor-pointer font-label text-label-sm hover:underline disabled:opacity-50 ${
+                          className={`inline-flex items-center justify-center cursor-pointer font-label text-label-sm hover:underline disabled:opacity-50 whitespace-nowrap ${
                             u.status === 'ACTIVE' ? 'text-error' : 'text-primary'
                           }`}
                         >
@@ -536,7 +536,7 @@ export default function PlatformAccountsPage() {
           aria-modal="true"
           aria-labelledby="create-superadmin-title"
         >
-          <div className="flex w-full max-w-lg flex-col gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
+          <div className="flex w-full max-w-lg flex-col gap-gutter-md rounded-[8px] border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
             <div className="flex items-center justify-between gap-2 border-b border-surface-container pb-3">
               <h2 id="create-superadmin-title" className="font-headline text-title-lg text-on-surface">
                 Tạo tài khoản Super Admin
@@ -545,7 +545,7 @@ export default function PlatformAccountsPage() {
                 type="button"
                 aria-label="Đóng"
                 onClick={() => setShowCreateModal(false)}
-                className="rounded-md p-1 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                className="inline-flex items-center justify-center rounded-[6px] h-8 w-8 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
               >
                 <X size={18} aria-hidden="true" />
               </button>

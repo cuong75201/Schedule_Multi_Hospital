@@ -6,13 +6,15 @@ import {
   History,
   LayoutDashboard,
   LogOut,
+  Menu,
   ShieldCheck,
   Users,
   Wallet,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate, useOutletContext, useParams } from 'react-router';
 import Loading from '@/components/fallback/Loading';
+import { AdminNavPopup } from '@/components/ui/AdminNavPopup';
 import { useAuth } from '@/context/Auth.context';
 import useCallApi from '@/hook/useCallApi';
 import type { HospitalRoleResponse } from '@/response/AuthResponse';
@@ -68,6 +70,8 @@ export default function AdminLayout() {
 
   const [hospital, setHospital] = useState<Hospital | null>(null);
   const [hospitalLoading, setHospitalLoading] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
 
   const matchedRole = user?.hospitalRole.find((item) => item.hospitalId === hospitalId);
   const activeHospitalId = matchedRole?.hospitalId ?? '';
@@ -112,12 +116,21 @@ export default function AdminLayout() {
     <div className="bg-surface text-on-surface font-body min-h-screen flex flex-col">
       <header className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
         <div className="w-full px-page-margin h-16 flex items-center justify-between gap-gutter-md">
-          <div className="flex items-center gap-gutter-md min-w-0">
+          <div className="flex items-center gap-gutter-sm md:gap-gutter-md min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Mở danh mục chức năng"
+              aria-expanded={mobileMenuOpen}
+              className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-outline-variant bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+            >
+              <Menu size={20} aria-hidden="true" />
+            </button>
             <Link
               to="/hospital-portal"
-              className="flex items-center gap-gutter-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
+              className="flex items-center gap-gutter-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[6px]"
             >
-              <span className="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-[6px] bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <BriefcaseMedical size={20} aria-hidden="true" />
               </span>
               <span className="flex flex-col">
@@ -128,7 +141,7 @@ export default function AdminLayout() {
 
             <span className="hidden md:inline-block h-6 w-px bg-outline-variant" />
 
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant min-w-0">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-[8px] bg-surface-container-low border border-outline-variant min-w-0">
               <span className="font-mono text-mono-sm px-2 py-0.5 rounded bg-primary-soft text-on-primary-soft shrink-0">
                 {hospitalCode}
               </span>
@@ -156,7 +169,7 @@ export default function AdminLayout() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors duration-state-change cursor-pointer"
+              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors duration-state-change cursor-pointer"
             >
               <LogOut size={16} className="text-on-surface-variant" aria-hidden="true" />
               <span>Đăng xuất</span>
@@ -166,8 +179,8 @@ export default function AdminLayout() {
       </header>
 
       <div className="flex-1 flex flex-col lg:flex-row w-full">
-        <aside className="lg:w-64 shrink-0 bg-surface-container-lowest border-b lg:border-b-0 lg:border-r border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-lg">
-          <nav aria-label="Menu quản trị bệnh viện" className="flex lg:flex-col gap-1 overflow-x-auto">
+        <aside className="hidden lg:flex lg:w-64 shrink-0 bg-surface-container-lowest lg:border-r border-outline-variant p-gutter-md flex-col justify-between gap-gutter-lg">
+          <nav aria-label="Menu quản trị bệnh viện" className="flex flex-col gap-1">
             {ADMIN_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               return (
@@ -176,7 +189,7 @@ export default function AdminLayout() {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3 py-2.5 rounded-lg font-label text-label-md shrink-0 text-left no-underline transition-colors duration-state-change ${
+                    `flex items-center gap-2.5 px-3 py-2.5 rounded-[6px] font-label text-label-md shrink-0 text-left no-underline transition-colors duration-state-change ${
                       isActive
                         ? 'bg-primary-soft text-on-primary-soft'
                         : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
@@ -190,7 +203,7 @@ export default function AdminLayout() {
             })}
           </nav>
 
-          <div className="hidden lg:flex flex-col gap-2 p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+          <div className="hidden lg:flex flex-col gap-2 p-3 rounded-[8px] bg-surface-container-low border border-outline-variant">
             <span className="font-label text-label-sm text-on-surface-variant uppercase">Cơ sở đang vận hành</span>
             <p className="font-label text-label-md text-on-surface">{hospitalName}</p>
             <p className="font-body text-body-sm text-on-surface-variant">
@@ -201,6 +214,29 @@ export default function AdminLayout() {
             </span>
           </div>
         </aside>
+
+        <AdminNavPopup
+          open={mobileMenuOpen}
+          onClose={closeMobileMenu}
+          title="Danh mục chức năng"
+          subtitle={hospitalName}
+          ariaLabel="Menu quản trị bệnh viện"
+          items={ADMIN_NAV_ITEMS}
+          footer={
+            <div className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant uppercase">
+                Cơ sở đang vận hành
+              </span>
+              <p className="font-label text-label-md text-on-surface">{hospitalName}</p>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                {hospital?.address ?? 'Chưa cập nhật địa chỉ'}
+              </p>
+              <span className="font-mono text-mono-sm text-on-surface-variant">
+                Múi giờ: {hospital?.timezone ?? 'Asia/Ho_Chi_Minh'}
+              </span>
+            </div>
+          }
+        />
 
         <main className="flex-1 p-page-margin flex flex-col gap-gutter-lg min-w-0">
           <Outlet

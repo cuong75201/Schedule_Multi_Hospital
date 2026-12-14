@@ -433,7 +433,6 @@ public class TenantController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping ("/{hospitalId}/policies/effective")
     public ResponseEntity<ApiResponse<HospitalPolicy>> resolvePolicy(
             @PathVariable("hospitalId") UUID hospitalId,

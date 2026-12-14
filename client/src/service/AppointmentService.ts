@@ -110,6 +110,13 @@ export const skipQueueEntry = (hospitalId: string, queueEntryId: string, signal?
     { signal },
   );
 
+export const restoreQueueEntry = (hospitalId: string, queueEntryId: string, signal?: AbortSignal) =>
+  api.post<QueueEntryResult, undefined>(
+    `/hospitals/${encodeURIComponent(hospitalId)}/queue/${encodeURIComponent(queueEntryId)}/restore`,
+    undefined,
+    { signal },
+  );
+
 export const cancelAppointmentByStaff = (
   hospitalId: string,
   appointmentId: string,

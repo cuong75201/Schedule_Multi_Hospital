@@ -55,7 +55,7 @@ export default function AdminActivityPanel({ hospitalId }: AdminActivityPanelPro
         </p>
       </div>
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex items-center gap-2 text-on-surface font-headline text-title-md">
           <History size={18} className="text-primary" aria-hidden="true" />
           <h2>Nhật ký hệ thống</h2>
@@ -63,19 +63,19 @@ export default function AdminActivityPanel({ hospitalId }: AdminActivityPanelPro
         {loading ? (
           <p className="font-body text-body-md text-on-surface-variant">Đang tải nhật ký...</p>
         ) : auditLogs.length === 0 ? (
-          <p className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md font-body text-body-md text-on-surface-variant">
+          <p className="rounded-[8px] border border-outline-variant bg-surface-container-low p-gutter-md font-body text-body-md text-on-surface-variant">
             Chưa có bản ghi kiểm toán cho bệnh viện này.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                  <th className="py-2.5 pr-4">Thời gian</th>
-                  <th className="py-2.5 pr-4">Thao tác</th>
-                  <th className="py-2.5 pr-4">Đối tượng</th>
-                  <th className="py-2.5 pr-4">Mã đối tượng</th>
-                  <th className="py-2.5">Người thực hiện</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md text-center">
+                  <th className="py-2.5 px-4 text-center">Thời gian</th>
+                  <th className="py-2.5 px-4 text-center">Thao tác</th>
+                  <th className="py-2.5 px-4 text-center">Đối tượng</th>
+                  <th className="py-2.5 px-4 text-center">Mã đối tượng</th>
+                  <th className="py-2.5 text-center">Người thực hiện</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
@@ -94,7 +94,7 @@ export default function AdminActivityPanel({ hospitalId }: AdminActivityPanelPro
         )}
       </section>
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex items-center gap-2 text-on-surface font-headline text-title-md">
           <Bell size={18} className="text-primary" aria-hidden="true" />
           <h2>Trạng thái thông báo</h2>
@@ -102,20 +102,20 @@ export default function AdminActivityPanel({ hospitalId }: AdminActivityPanelPro
         {loading ? (
           <p className="font-body text-body-md text-on-surface-variant">Đang tải trạng thái thông báo...</p>
         ) : notifications.length === 0 ? (
-          <p className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md font-body text-body-md text-on-surface-variant">
+          <p className="rounded-[8px] border border-outline-variant bg-surface-container-low p-gutter-md font-body text-body-md text-on-surface-variant">
             Chưa có thông báo nào được đưa vào hàng đợi cho bệnh viện này.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                  <th className="py-2.5 pr-4">Thời điểm</th>
-                  <th className="py-2.5 pr-4">Mẫu</th>
-                  <th className="py-2.5 pr-4">Kênh</th>
-                  <th className="py-2.5 pr-4">Trạng thái</th>
-                  <th className="py-2.5 pr-4">Thử lại</th>
-                  <th className="py-2.5">Đã gửi</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md text-center">
+                  <th className="py-2.5 px-4 text-center">Thời điểm</th>
+                  <th className="py-2.5 px-4 text-center">Mẫu</th>
+                  <th className="py-2.5 px-4 text-center">Kênh</th>
+                  <th className="py-2.5 px-4 text-center">Trạng thái</th>
+                  <th className="py-2.5 px-4 text-center">Thử lại</th>
+                  <th className="py-2.5 text-center">Đã gửi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">

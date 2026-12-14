@@ -103,7 +103,7 @@ export default function PlatformPaymentsPage() {
         <button
           type="button"
           onClick={() => setTick((t) => t + 1)}
-          className="inline-flex items-center justify-center gap-2 px-gutter-md py-2.5 rounded-md bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors duration-state-change self-start sm:self-auto shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-3.5 h-9 rounded-[6px] bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors duration-state-change self-start sm:self-auto shrink-0 cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className="w-4 h-4 text-on-surface-variant" />
           <span>Làm mới dữ liệu</span>
@@ -112,10 +112,10 @@ export default function PlatformPaymentsPage() {
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Tổng thu bệnh nhân</span>
-            <span className="w-8 h-8 rounded-md bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </span>
           </div>
@@ -129,10 +129,10 @@ export default function PlatformPaymentsPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Giao dịch Online</span>
-            <span className="w-8 h-8 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
               <CreditCard className="w-4 h-4" />
             </span>
           </div>
@@ -144,10 +144,10 @@ export default function PlatformPaymentsPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Thu tại quầy</span>
-            <span className="w-8 h-8 rounded-md bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </span>
           </div>
@@ -159,10 +159,10 @@ export default function PlatformPaymentsPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
+        <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant p-gutter-md flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant">Số giao dịch (theo lọc)</span>
-            <span className="w-8 h-8 rounded-md bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
@@ -178,7 +178,7 @@ export default function PlatformPaymentsPage() {
       </div>
 
       {/* Main Card: Filters + Table + Pagination */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col">
+      <div className="bg-surface-container-lowest rounded-[8px] border border-outline-variant overflow-hidden flex flex-col">
         {/* Filter Bar */}
         <div className="p-gutter-md border-b border-surface-container flex flex-col gap-gutter-md">
           {/* Status Chips */}
@@ -190,7 +190,7 @@ export default function PlatformPaymentsPage() {
                   key={opt.value || 'ALL'}
                   type="button"
                   onClick={() => resetPage(() => setStatus(opt.value))}
-                  className={`px-3 py-1.5 rounded-full font-label text-label-sm transition-colors duration-state-change cursor-pointer ${
+                  className={`inline-flex items-center justify-center px-3 h-8 rounded-[6px] font-label text-label-sm transition-colors duration-state-change cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
@@ -212,7 +212,7 @@ export default function PlatformPaymentsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.currentTarget.value)}
                 placeholder="Tìm mã lịch hẹn, bệnh nhân, bệnh viện..."
-                className="w-full h-10 pl-9 pr-3 rounded-md bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest"
+                className="w-full h-10 pl-9 pr-3 rounded-[6px] bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest"
               />
             </label>
 
@@ -221,7 +221,7 @@ export default function PlatformPaymentsPage() {
                 aria-label="Lọc theo bệnh viện"
                 value={hospitalId}
                 onChange={(e) => resetPage(() => setHospitalId(e.currentTarget.value))}
-                className="h-10 px-3 rounded-md bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                className="h-10 px-3 rounded-[6px] bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="">Tất cả bệnh viện</option>
                 {(hospitals.data ?? []).map((h) => (
@@ -235,7 +235,7 @@ export default function PlatformPaymentsPage() {
                 aria-label="Lọc theo kênh thanh toán"
                 value={channel}
                 onChange={(e) => resetPage(() => setChannel(e.currentTarget.value))}
-                className="h-10 px-3 rounded-md bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                className="h-10 px-3 rounded-[6px] bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="">Mọi kênh thanh toán</option>
                 <option value="ONLINE">Online</option>
@@ -246,7 +246,7 @@ export default function PlatformPaymentsPage() {
         </div>
 
         {failed && (
-          <div role="alert" className="mx-gutter-md mt-gutter-md px-4 py-3 rounded-lg bg-error-container text-on-error-container font-body text-body-sm">
+          <div role="alert" className="mx-gutter-md mt-gutter-md px-4 py-3 rounded-[8px] bg-error-container text-on-error-container font-body text-body-sm">
             Không tải được danh sách giao dịch thanh toán. Vui lòng thử lại.
           </div>
         )}
@@ -255,15 +255,15 @@ export default function PlatformPaymentsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-surface-container-low border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
-                <th scope="col" className="px-4 py-3">Thời gian</th>
-                <th scope="col" className="px-4 py-3">Mã lịch hẹn</th>
-                <th scope="col" className="px-4 py-3">Bệnh nhân</th>
-                <th scope="col" className="px-4 py-3">Bệnh viện</th>
-                <th scope="col" className="px-4 py-3">Kênh &amp; Phương thức</th>
-                <th scope="col" className="px-4 py-3 text-right">Số tiền</th>
-                <th scope="col" className="px-4 py-3">Trạng thái</th>
-                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
+              <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm text-center">
+                <th scope="col" className="px-4 py-3 text-center">Thời gian</th>
+                <th scope="col" className="px-4 py-3 text-center">Mã lịch hẹn</th>
+                <th scope="col" className="px-4 py-3 text-center">Bệnh nhân</th>
+                <th scope="col" className="px-4 py-3 text-center">Bệnh viện</th>
+                <th scope="col" className="px-4 py-3 text-center">Kênh &amp; Phương thức</th>
+                <th scope="col" className="px-4 py-3 text-center">Số tiền</th>
+                <th scope="col" className="px-4 py-3 text-center">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container font-body text-body-md">
@@ -310,7 +310,7 @@ export default function PlatformPaymentsPage() {
                       <button
                         type="button"
                         onClick={() => setSelected(p)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-surface-container-low hover:bg-surface-container text-on-surface font-label text-label-sm transition-colors duration-state-change cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-surface-container-low hover:bg-surface-container text-on-surface font-label text-label-sm transition-colors duration-state-change cursor-pointer justify-center whitespace-nowrap"
                       >
                         <Eye className="w-3.5 h-3.5 text-on-surface-variant" />
                         <span>Chi tiết</span>
@@ -337,7 +337,7 @@ export default function PlatformPaymentsPage() {
                 type="button"
                 disabled={page === 0}
                 onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                className="px-3 py-1.5 rounded-md bg-surface-container-lowest border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center px-3 h-8 rounded-[6px] bg-surface-container-lowest border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors whitespace-nowrap"
               >
                 Trước
               </button>
@@ -345,7 +345,7 @@ export default function PlatformPaymentsPage() {
                 type="button"
                 disabled={page + 1 >= data.totalPages}
                 onClick={() => setPage((prev) => prev + 1)}
-                className="px-3 py-1.5 rounded-md bg-surface-container-lowest border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center px-3 h-8 rounded-[6px] bg-surface-container-lowest border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors whitespace-nowrap"
               >
                 Sau
               </button>
@@ -365,7 +365,7 @@ export default function PlatformPaymentsPage() {
             aria-modal="true"
             aria-labelledby="payment-detail-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-xl bg-surface-container-lowest border border-outline-variant shadow-xl overflow-hidden flex flex-col"
+            className="w-full max-w-lg rounded-[8px] bg-surface-container-lowest border border-outline-variant shadow-xl overflow-hidden flex flex-col"
           >
             <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-md">
               <div className="flex items-center gap-2">
@@ -381,14 +381,14 @@ export default function PlatformPaymentsPage() {
                 type="button"
                 onClick={() => setSelected(null)}
                 aria-label="Đóng"
-                className="w-8 h-8 rounded-md bg-surface-container-low hover:bg-surface-container text-on-surface-variant flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-[6px] bg-surface-container-low hover:bg-surface-container text-on-surface-variant flex items-center justify-center cursor-pointer whitespace-nowrap"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-gutter-lg flex flex-col gap-gutter-md">
-              <div className="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div className="rounded-[8px] bg-surface-container-low border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
                 <div className="flex flex-col gap-0.5">
                   <span className="font-label text-label-sm text-on-surface-variant">Số tiền giao dịch</span>
                   <span className="font-mono text-headline-md text-primary tabular-nums">
@@ -446,7 +446,7 @@ export default function PlatformPaymentsPage() {
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer whitespace-nowrap"
               >
                 Đóng
               </button>

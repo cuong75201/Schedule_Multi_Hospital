@@ -37,260 +37,255 @@ import jakarta.validation.constraints.Size;
 @RestController
 @RequestMapping("/api")
 public class DoctorScheduleController {
-    private final IDoctorSchedulingService doctorSchedulingService;
+        private final IDoctorSchedulingService doctorSchedulingService;
 
-    public DoctorScheduleController(IDoctorSchedulingService doctorSchedulingService) {
-        this.doctorSchedulingService = doctorSchedulingService;
-    }
+        public DoctorScheduleController(IDoctorSchedulingService doctorSchedulingService) {
+                this.doctorSchedulingService = doctorSchedulingService;
+        }
 
-    record CreateDoctorRequest(
-        @NotBlank(message = "Họ tên bác sĩ không được để trống")
-        @Size(max = 255, message = "Họ tên bác sĩ tối đa 255 ký tự")
-        String fullName,
+        record CreateDoctorRequest(
+                        @NotBlank(message = "Họ tên bác sĩ không được để trống") @Size(max = 255, message = "Họ tên bác sĩ tối đa 255 ký tự") String fullName,
 
-        @Nullable
-        @Size(max = 255, message = "Số giấy phép tối đa 255 ký tự")
-        String licenseNo,
+                        @Nullable @Size(max = 255, message = "Số giấy phép tối đa 255 ký tự") String licenseNo,
 
-        @Nullable
-        @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
-        @Pattern(regexp = "(?:0|\\+84)[1-9][0-9]{8,9}", message = "Số điện thoại không hợp lệ")
-        String phone,
+                        @Nullable @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự") @Pattern(regexp = "(?:0|\\+84)[1-9][0-9]{8,9}", message = "Số điện thoại không hợp lệ") String phone,
 
-        @Nullable
-        @Email(message = "Email không đúng định dạng")
-        @Size(max = 255, message = "Email tối đa 255 ký tự")
-        String email) {}
-    record AssignDoctorServicesRequest(
-        @NotEmpty(message = "Danh sách dịch vụ không được để trống")
-        List<@NotNull(message = "Mã dịch vụ không được để trống") UUID> serviceIds) {}
-    record CreateDoctorScheduleRequest(
-        @Nullable UUID departmentId,
+                        @Nullable @Email(message = "Email không đúng định dạng") @Size(max = 255, message = "Email tối đa 255 ký tự") String email) {
+        }
 
-        @NotNull(message = "Ngày làm việc không được để trống")
-        ZonedDateTime scheduleDate,
+        record AssignDoctorServicesRequest(
+                        @NotEmpty(message = "Danh sách dịch vụ không được để trống") List<@NotNull(message = "Mã dịch vụ không được để trống") UUID> serviceIds) {
+        }
 
-        @NotNull(message = "Ca làm việc không được để trống")
-        Shift shift,
+        record CreateDoctorScheduleRequest(
+                        @Nullable UUID departmentId,
 
-        @NotNull(message = "Giờ bắt đầu không được để trống")
-        ZonedDateTime startTime,
+                        @NotNull(message = "Ngày làm việc không được để trống") ZonedDateTime scheduleDate,
 
-        @NotNull(message = "Giờ kết thúc không được để trống")
-        ZonedDateTime endTime) {}
-    record SetScheduleLeaveRequest(
-        @NotBlank(message = "Lý do nghỉ không được để trống")
-        String reason) {}
+                        @NotNull(message = "Ca làm việc không được để trống") Shift shift,
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(authentication, 'ADMIN')")
-    @PostMapping("/doctors")
-    public ResponseEntity<ApiResponse<Doctor>> createDoctor(@Valid @RequestBody CreateDoctorRequest request) {
-        Doctor doctor = doctorSchedulingService.createDoctor(
-                request.fullName(),
-                request.licenseNo(),
-                request.phone(),
-                request.email());
+                        @NotNull(message = "Giờ bắt đầu không được để trống") ZonedDateTime startTime,
 
-        ApiResponse<Doctor> body = ApiResponse.<Doctor>builder()
-                .status_code(HttpStatus.CREATED.value())
-                .message("Tạo bác sĩ thành công")
-                .result(doctor)
-                .build();
+                        @NotNull(message = "Giờ kết thúc không được để trống") ZonedDateTime endTime) {
+        }
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(body);
-    }
+        record SetScheduleLeaveRequest(
+                        @NotBlank(message = "Lý do nghỉ không được để trống") String reason) {
+        }
 
-    @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @GetMapping("/hospitals/{hospitalId}/doctors")
-    public ResponseEntity<ApiResponse<List<Doctor>>> getDoctorsByHospital(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @RequestParam(name = "includeInactive", defaultValue = "false") boolean includeInactive) {
-        return ResponseEntity.ok(ApiResponse.<List<Doctor>>builder()
-                .message("Danh sách bác sĩ của bệnh viện")
-                .result(doctorSchedulingService.getDoctorsByHospital(hospitalId, includeInactive))
-                .build());
-    }
+        @PreAuthorize("@hospitalAccess.hasAnyRole(authentication, 'ADMIN')")
+        @PostMapping("/doctors")
+        public ResponseEntity<ApiResponse<Doctor>> createDoctor(@Valid @RequestBody CreateDoctorRequest request) {
+                Doctor doctor = doctorSchedulingService.createDoctor(
+                                request.fullName(),
+                                request.licenseNo(),
+                                request.phone(),
+                                request.email());
 
-    @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PostMapping("/hospitals/{hospitalId}/doctors")
-    public ResponseEntity<ApiResponse<Doctor>> createDoctorForHospital(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @Valid @RequestBody CreateDoctorRequest request) {
-        Doctor doctor = doctorSchedulingService.createDoctorForHospital(
-                hospitalId,
-                request.fullName(),
-                request.licenseNo(),
-                request.phone(),
-                request.email());
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.<Doctor>builder()
-                        .status_code(HttpStatus.CREATED.value())
-                        .message("Tạo bác sĩ cho bệnh viện thành công")
-                        .result(doctor)
-                        .build());
-    }
+                ApiResponse<Doctor> body = ApiResponse.<Doctor>builder()
+                                .status_code(HttpStatus.CREATED.value())
+                                .message("Tạo bác sĩ thành công")
+                                .result(doctor)
+                                .build();
 
-    @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PatchMapping("/hospitals/{hospitalId}/doctors/{doctorId}")
-    public ApiResponse<Doctor> updateDoctorForHospital(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("doctorId") UUID doctorId,
-            @Valid @RequestBody CreateDoctorRequest request) {
-        return ApiResponse.<Doctor>builder()
-                .message("Cập nhật hồ sơ bác sĩ thành công")
-                .result(doctorSchedulingService.updateDoctorForHospital(
-                        hospitalId,
-                        doctorId,
-                        request.fullName(),
-                        request.licenseNo(),
-                        request.phone(),
-                        request.email()))
-                .build();
-    }
+                return ResponseEntity.status(HttpStatus.CREATED).body(body);
+        }
 
-    @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PatchMapping("/hospitals/{hospitalId}/doctors/{doctorId}/deactivate")
-    public ApiResponse<Void> deactivateDoctorForHospital(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("doctorId") UUID doctorId) {
-        doctorSchedulingService.deactivateDoctorForHospital(hospitalId, doctorId);
-        return ApiResponse.<Void>builder().message("Đã ngừng phân công bác sĩ tại bệnh viện").build();
-    }
+        @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @GetMapping("/hospitals/{hospitalId}/doctors")
+        public ResponseEntity<ApiResponse<List<Doctor>>> getDoctorsByHospital(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @RequestParam(name = "includeInactive", defaultValue = "false") boolean includeInactive) {
+                return ResponseEntity.ok(ApiResponse.<List<Doctor>>builder()
+                                .message("Danh sách bác sĩ của bệnh viện")
+                                .result(doctorSchedulingService.getDoctorsByHospital(hospitalId, includeInactive))
+                                .build());
+        }
 
-    @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PatchMapping("/hospitals/{hospitalId}/doctors/{doctorId}/activate")
-    public ApiResponse<Void> activateDoctorForHospital(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("doctorId") UUID doctorId) {
-        doctorSchedulingService.activateDoctorForHospital(hospitalId, doctorId);
-        return ApiResponse.<Void>builder().message("Đã khôi phục phân công bác sĩ tại bệnh viện").build();
-    }
+        @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PostMapping("/hospitals/{hospitalId}/doctors")
+        public ResponseEntity<ApiResponse<Doctor>> createDoctorForHospital(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @Valid @RequestBody CreateDoctorRequest request) {
+                Doctor doctor = doctorSchedulingService.createDoctorForHospital(
+                                hospitalId,
+                                request.fullName(),
+                                request.licenseNo(),
+                                request.phone(),
+                                request.email());
+                return ResponseEntity.status(HttpStatus.CREATED)
+                                .body(ApiResponse.<Doctor>builder()
+                                                .status_code(HttpStatus.CREATED.value())
+                                                .message("Tạo bác sĩ cho bệnh viện thành công")
+                                                .result(doctor)
+                                                .build());
+        }
 
-    @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PostMapping("/hospitals/{hospitalId}/doctors/{doctorId}")
-    public ResponseEntity<ApiResponse<DoctorHospital>> attachDoctorToHospital(@PathVariable("hospitalId") UUID hospitalId, @PathVariable("doctorId") UUID doctorId) {
-        DoctorHospital doctorHospital = doctorSchedulingService.attachDoctorToHospital(doctorId, hospitalId);
+        @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PatchMapping("/hospitals/{hospitalId}/doctors/{doctorId}")
+        public ApiResponse<Doctor> updateDoctorForHospital(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("doctorId") UUID doctorId,
+                        @Valid @RequestBody CreateDoctorRequest request) {
+                return ApiResponse.<Doctor>builder()
+                                .message("Cập nhật hồ sơ bác sĩ thành công")
+                                .result(doctorSchedulingService.updateDoctorForHospital(
+                                                hospitalId,
+                                                doctorId,
+                                                request.fullName(),
+                                                request.licenseNo(),
+                                                request.phone(),
+                                                request.email()))
+                                .build();
+        }
 
-        ApiResponse<DoctorHospital> body = ApiResponse.<DoctorHospital>builder()
-                .status_code(HttpStatus.CREATED.value())
-                .message("Gắn bác sĩ vào bệnh viện thành công")
-                .result(doctorHospital)
-                .build();
+        @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PatchMapping("/hospitals/{hospitalId}/doctors/{doctorId}/deactivate")
+        public ApiResponse<Void> deactivateDoctorForHospital(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("doctorId") UUID doctorId) {
+                doctorSchedulingService.deactivateDoctorForHospital(hospitalId, doctorId);
+                return ApiResponse.<Void>builder().message("Đã ngừng phân công bác sĩ tại bệnh viện").build();
+        }
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(body);
-    }
+        @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PatchMapping("/hospitals/{hospitalId}/doctors/{doctorId}/activate")
+        public ApiResponse<Void> activateDoctorForHospital(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("doctorId") UUID doctorId) {
+                doctorSchedulingService.activateDoctorForHospital(hospitalId, doctorId);
+                return ApiResponse.<Void>builder().message("Đã khôi phục phân công bác sĩ tại bệnh viện").build();
+        }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PutMapping("/hospitals/{hospitalId}/doctors/{doctorId}/services")
-    public ResponseEntity<ApiResponse<List<DoctorService>>> assignDoctorServices(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("doctorId") UUID doctorId,
-            @Valid @RequestBody AssignDoctorServicesRequest request) {
-        List<DoctorService> doctorServices = doctorSchedulingService.assignDoctorServices(
-                doctorId,
-                hospitalId,
-                request.serviceIds());
+        @PreAuthorize("hasRole('SUPERADMIN') or @hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PostMapping("/hospitals/{hospitalId}/doctors/{doctorId}")
+        public ResponseEntity<ApiResponse<DoctorHospital>> attachDoctorToHospital(
+                        @PathVariable("hospitalId") UUID hospitalId, @PathVariable("doctorId") UUID doctorId) {
+                DoctorHospital doctorHospital = doctorSchedulingService.attachDoctorToHospital(doctorId, hospitalId);
 
-        ApiResponse<List<DoctorService>> body = ApiResponse.<List<DoctorService>>builder()
-                .status_code(HttpStatus.OK.value())
-                .message("Phân công dịch vụ cho bác sĩ thành công")
-                .result(doctorServices)
-                .build();
+                ApiResponse<DoctorHospital> body = ApiResponse.<DoctorHospital>builder()
+                                .status_code(HttpStatus.CREATED.value())
+                                .message("Gắn bác sĩ vào bệnh viện thành công")
+                                .result(doctorHospital)
+                                .build();
 
-        return ResponseEntity.status(HttpStatus.OK).body(body);
-    }
+                return ResponseEntity.status(HttpStatus.CREATED).body(body);
+        }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PostMapping("/hospitals/{hospitalId}/doctors/{doctorId}/schedules")
-    public ResponseEntity<ApiResponse<DoctorSchedule>> createDoctorSchedule(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("doctorId") UUID doctorId,
-            @Valid @RequestBody CreateDoctorScheduleRequest request) {
-        DoctorSchedule schedule = doctorSchedulingService.createDoctorSchedule(
-                doctorId,
-                hospitalId,
-                request.departmentId(),
-                request.scheduleDate(),
-                request.shift(),
-                request.startTime(),
-                request.endTime());
+        @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PutMapping("/hospitals/{hospitalId}/doctors/{doctorId}/services")
+        public ResponseEntity<ApiResponse<List<DoctorService>>> assignDoctorServices(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("doctorId") UUID doctorId,
+                        @Valid @RequestBody AssignDoctorServicesRequest request) {
+                List<DoctorService> doctorServices = doctorSchedulingService.assignDoctorServices(
+                                doctorId,
+                                hospitalId,
+                                request.serviceIds());
 
-        ApiResponse<DoctorSchedule> body = ApiResponse.<DoctorSchedule>builder()
-                .status_code(HttpStatus.CREATED.value())
-                .message("Tạo ca làm việc thành công")
-                .result(schedule)
-                .build();
+                ApiResponse<List<DoctorService>> body = ApiResponse.<List<DoctorService>>builder()
+                                .status_code(HttpStatus.OK.value())
+                                .message("Phân công dịch vụ cho bác sĩ thành công")
+                                .result(doctorServices)
+                                .build();
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(body);
-    }
+                return ResponseEntity.status(HttpStatus.OK).body(body);
+        }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PutMapping("/hospitals/{hospitalId}/schedules/{scheduleId}")
-    public ApiResponse<DoctorSchedule> updateDoctorSchedule(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("scheduleId") UUID scheduleId,
-            @Valid @RequestBody CreateDoctorScheduleRequest request) {
-        return ApiResponse.<DoctorSchedule>builder()
-                .message("Cập nhật ca trực thành công")
-                .result(doctorSchedulingService.updateDoctorSchedule(
-                        hospitalId,
-                        scheduleId,
-                        request.departmentId(),
-                        request.scheduleDate(),
-                        request.shift(),
-                        request.startTime(),
-                        request.endTime()))
-                .build();
-    }
+        @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PostMapping("/hospitals/{hospitalId}/doctors/{doctorId}/schedules")
+        public ResponseEntity<ApiResponse<DoctorSchedule>> createDoctorSchedule(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("doctorId") UUID doctorId,
+                        @Valid @RequestBody CreateDoctorScheduleRequest request) {
+                DoctorSchedule schedule = doctorSchedulingService.createDoctorSchedule(
+                                doctorId,
+                                hospitalId,
+                                request.departmentId(),
+                                request.scheduleDate(),
+                                request.shift(),
+                                request.startTime(),
+                                request.endTime());
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
-    @GetMapping("/hospitals/{hospitalId}/schedules")
-    public ResponseEntity<ApiResponse<List<DoctorSchedule>>> getSchedulesByHospitalDate(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) ZonedDateTime date) {
-        List<DoctorSchedule> schedules = doctorSchedulingService.getSchedulesByHospitalDate(hospitalId, date);
+                ApiResponse<DoctorSchedule> body = ApiResponse.<DoctorSchedule>builder()
+                                .status_code(HttpStatus.CREATED.value())
+                                .message("Tạo ca làm việc thành công")
+                                .result(schedule)
+                                .build();
 
-        ApiResponse<List<DoctorSchedule>> body = ApiResponse.<List<DoctorSchedule>>builder()
-                .status_code(HttpStatus.OK.value())
-                .message("Danh sách ca làm việc của bệnh viện")
-                .result(schedules)
-                .build();
+                return ResponseEntity.status(HttpStatus.CREATED).body(body);
+        }
 
-        return ResponseEntity.status(HttpStatus.OK).body(body);
-    }
+        @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PutMapping("/hospitals/{hospitalId}/schedules/{scheduleId}")
+        public ApiResponse<DoctorSchedule> updateDoctorSchedule(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("scheduleId") UUID scheduleId,
+                        @Valid @RequestBody CreateDoctorScheduleRequest request) {
+                return ApiResponse.<DoctorSchedule>builder()
+                                .message("Cập nhật ca trực thành công")
+                                .result(doctorSchedulingService.updateDoctorSchedule(
+                                                hospitalId,
+                                                scheduleId,
+                                                request.departmentId(),
+                                                request.scheduleDate(),
+                                                request.shift(),
+                                                request.startTime(),
+                                                request.endTime()))
+                                .build();
+        }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
-    @PatchMapping("/hospitals/{hospitalId}/schedules/{scheduleId}/leave")
-    public ResponseEntity<ApiResponse<DoctorSchedule>> setScheduleLeave(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("scheduleId") UUID scheduleId,
-            @Valid @RequestBody SetScheduleLeaveRequest request) {
-        DoctorSchedule schedule = doctorSchedulingService.setScheduleLeave(hospitalId, scheduleId, request.reason());
+        // @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN',
+        // 'STAFF')")
+        @GetMapping("/hospitals/{hospitalId}/schedules")
+        public ResponseEntity<ApiResponse<List<DoctorSchedule>>> getSchedulesByHospitalDate(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) ZonedDateTime date) {
+                List<DoctorSchedule> schedules = doctorSchedulingService.getSchedulesByHospitalDate(hospitalId, date);
 
-        ApiResponse<DoctorSchedule> body = ApiResponse.<DoctorSchedule>builder()
-                .status_code(HttpStatus.OK.value())
-                .message("Đánh dấu ca làm việc nghỉ thành công")
-                .result(schedule)
-                .build();
+                ApiResponse<List<DoctorSchedule>> body = ApiResponse.<List<DoctorSchedule>>builder()
+                                .status_code(HttpStatus.OK.value())
+                                .message("Danh sách ca làm việc của bệnh viện")
+                                .result(schedules)
+                                .build();
 
-        return ResponseEntity.status(HttpStatus.OK).body(body);
-    }
+                return ResponseEntity.status(HttpStatus.OK).body(body);
+        }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
-    @GetMapping("/hospitals/{hospitalId}/doctors/{doctorId}/availability")
-    public ResponseEntity<ApiResponse<Boolean>> isDoctorAvailableForService(
-            @PathVariable("hospitalId") UUID hospitalId,
-            @PathVariable("doctorId") UUID doctorId,
-            @RequestParam("serviceId") UUID serviceId,
-            @RequestParam(value = "time", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) ZonedDateTime time) {
-        boolean available = doctorSchedulingService.isDoctorAvailableForService(doctorId, hospitalId, serviceId);
+        @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN')")
+        @PatchMapping("/hospitals/{hospitalId}/schedules/{scheduleId}/leave")
+        public ResponseEntity<ApiResponse<DoctorSchedule>> setScheduleLeave(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("scheduleId") UUID scheduleId,
+                        @Valid @RequestBody SetScheduleLeaveRequest request) {
+                DoctorSchedule schedule = doctorSchedulingService.setScheduleLeave(hospitalId, scheduleId,
+                                request.reason());
 
-        ApiResponse<Boolean> body = ApiResponse.<Boolean>builder()
-                .status_code(HttpStatus.OK.value())
-                .message("Kiểm tra khả dụng của bác sĩ thành công")
-                .result(available)
-                .build();
+                ApiResponse<DoctorSchedule> body = ApiResponse.<DoctorSchedule>builder()
+                                .status_code(HttpStatus.OK.value())
+                                .message("Đánh dấu ca làm việc nghỉ thành công")
+                                .result(schedule)
+                                .build();
 
-        return ResponseEntity.status(HttpStatus.OK).body(body);
-    }
+                return ResponseEntity.status(HttpStatus.OK).body(body);
+        }
+
+        @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
+        @GetMapping("/hospitals/{hospitalId}/doctors/{doctorId}/availability")
+        public ResponseEntity<ApiResponse<Boolean>> isDoctorAvailableForService(
+                        @PathVariable("hospitalId") UUID hospitalId,
+                        @PathVariable("doctorId") UUID doctorId,
+                        @RequestParam("serviceId") UUID serviceId,
+                        @RequestParam(value = "time", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) ZonedDateTime time) {
+                boolean available = doctorSchedulingService.isDoctorAvailableForService(doctorId, hospitalId,
+                                serviceId);
+
+                ApiResponse<Boolean> body = ApiResponse.<Boolean>builder()
+                                .status_code(HttpStatus.OK.value())
+                                .message("Kiểm tra khả dụng của bác sĩ thành công")
+                                .result(available)
+                                .build();
+
+                return ResponseEntity.status(HttpStatus.OK).body(body);
+        }
 }

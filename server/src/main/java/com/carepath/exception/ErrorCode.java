@@ -70,6 +70,7 @@ public enum ErrorCode {
     INVALID_INVOICE_STATE(1057, "The invoice cannot move to the requested status", HttpStatus.CONFLICT),
     CANNOT_MODIFY_OWN_ACCOUNT(1058, "You cannot change the status of your own account", HttpStatus.CONFLICT),
     VNPAY_NOT_CONFIGURED(1059, "VNPay is not configured", HttpStatus.SERVICE_UNAVAILABLE),
+    QUEUE_ENTRY_NOT_RESTORABLE(1060, "Only a skipped entry with a waiting appointment can be restored", HttpStatus.CONFLICT),
     ;
 
     private final int code;

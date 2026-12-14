@@ -134,6 +134,20 @@ class QueueReorderEndpointTest {
     }
 
     @Test
+    void restoreReturnsWaitingEntryWithoutRequestBody() throws Exception {
+        ZonedDateTime date = ZonedDateTime.parse("2026-12-02T00:00:00+07:00");
+        String entryId = UUID.randomUUID().toString();
+        when(service.restoreQueueEntry(hospitalId, entryId))
+                .thenReturn(new QueueEntry(entryId, UUID.randomUUID().toString(), hospitalId.toString(),
+                        date, 6, QueueStatus.WAITING, false, date, date));
+
+        mvc.perform(post("/api/hospitals/{hospitalId}/queue/{queueEntryId}/restore", hospitalId, entryId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.status").value("WAITING"))
+                .andExpect(jsonPath("$.result.queuePosition").value(6));
+    }
+
+    @Test
     void completeReturnsDoneEntryWithoutRequestBody() throws Exception {
         ZonedDateTime date = ZonedDateTime.parse("2026-12-02T00:00:00+07:00");
         String entryId = UUID.randomUUID().toString();

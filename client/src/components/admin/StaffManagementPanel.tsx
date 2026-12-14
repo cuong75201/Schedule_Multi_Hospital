@@ -28,7 +28,7 @@ type StaffManagementPanelProps = {
 type StaffFormMode = 'create' | 'edit';
 
 const fieldClassName =
-  'rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface';
+  'h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 font-body text-body-md text-on-surface';
 
 const STAFF_ROLES: HospitalStaff['role'][] = ['ADMIN', 'STAFF'];
 
@@ -305,7 +305,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
         </p>
       </div>
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
           <div>
             <h2 className="font-headline text-title-lg text-on-surface">Nhân sự bệnh viện</h2>
@@ -313,13 +313,13 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
               Danh sách nhân sự và thao tác thêm/sửa cùng nằm tại đây. Khi thêm mới, hệ thống tạo tài khoản đăng nhập, gán vai trò STAFF và tự liên kết với bệnh viện.
             </p>
           </div>
-          <button type="button" onClick={startCreateStaff} className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md cursor-pointer self-start">
+          <button type="button" onClick={startCreateStaff} className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md cursor-pointer self-start justify-center whitespace-nowrap">
             <Plus size={16} aria-hidden="true" /> Thêm nhân sự
           </button>
         </div>
 
         {staffFormOpen && (
-          <form onSubmit={saveStaff} className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
+          <form onSubmit={saveStaff} className="rounded-[8px] border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
             <h3 className="font-label text-label-md text-on-surface">{staffFormMode === 'edit' ? 'Sửa thông tin nhân sự' : 'Thêm nhân sự'}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
               <label className="flex flex-col gap-1">
@@ -366,8 +366,8 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
               )}
             </div>
             <div className="flex items-center justify-end gap-gutter-sm">
-              <button type="button" onClick={resetStaffForm} className="px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer">Hủy</button>
-              <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50">
+              <button type="button" onClick={resetStaffForm} className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer whitespace-nowrap">Hủy</button>
+              <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap">
                 <Save size={16} aria-hidden="true" /> {saving ? 'Đang lưu...' : staffFormMode === 'edit' ? 'Lưu thay đổi' : 'Tạo tài khoản STAFF'}
               </button>
             </div>
@@ -382,12 +382,12 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                  <th className="py-2.5 pr-4">Họ tên</th>
-                  <th className="py-2.5 pr-4">Vai trò</th>
-                  <th className="py-2.5 pr-4">Tài khoản</th>
-                  <th className="py-2.5 pr-4">Trạng thái</th>
-                  <th className="py-2.5 text-right">Thao tác</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md text-center">
+                  <th className="py-2.5 px-4 text-center">Họ tên</th>
+                  <th className="py-2.5 px-4 text-center">Vai trò</th>
+                  <th className="py-2.5 px-4 text-center">Tài khoản</th>
+                  <th className="py-2.5 px-4 text-center">Trạng thái</th>
+                  <th className="py-2.5 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
@@ -399,7 +399,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
                     <td className="py-3 pr-4">{item.status}</td>
                     <td className="py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        <button type="button" onClick={() => startEditStaff(item)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer">
+                        <button type="button" onClick={() => startEditStaff(item)} className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer justify-center whitespace-nowrap">
                           <Pencil size={14} aria-hidden="true" /> Sửa
                         </button>
                         {item.status === 'ACTIVE' ? (
@@ -415,7 +415,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
                                 : undefined
                             }
                             onClick={() => void disableStaff(item)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-error-container text-on-error-container font-label text-label-sm cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-error-container text-on-error-container font-label text-label-sm cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap"
                           >
                             <UserX size={14} aria-hidden="true" /> Ngừng
                           </button>
@@ -424,7 +424,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
                             type="button"
                             disabled={busyStaffId === item.id}
                             onClick={() => void enableStaff(item)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap"
                           >
                             <RotateCcw size={14} aria-hidden="true" /> Khôi phục
                           </button>
@@ -439,7 +439,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
         )}
       </section>
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
           <div>
             <h2 className="font-headline text-title-lg text-on-surface">Bác sĩ</h2>
@@ -447,13 +447,13 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
               Hồ sơ bác sĩ độc lập với tài khoản đăng nhập; tạo mới sẽ tạo hồ sơ và gắn bác sĩ vào bệnh viện để quản lý lịch khám.
             </p>
           </div>
-          <button type="button" onClick={startCreateDoctor} className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md cursor-pointer self-start">
+          <button type="button" onClick={startCreateDoctor} className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md cursor-pointer self-start justify-center whitespace-nowrap">
             <Stethoscope size={16} aria-hidden="true" /> Thêm bác sĩ
           </button>
         </div>
 
         {doctorFormOpen && (
-          <form onSubmit={saveDoctor} className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
+          <form onSubmit={saveDoctor} className="rounded-[8px] border border-outline-variant bg-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
             <h3 className="font-label text-label-md text-on-surface">{editingDoctor ? 'Sửa hồ sơ bác sĩ' : 'Thêm bác sĩ'}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
               <label className="flex flex-col gap-1">
@@ -474,8 +474,8 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
               </label>
             </div>
             <div className="flex justify-end gap-gutter-sm">
-              <button type="button" onClick={() => { setDoctorFormOpen(false); setEditingDoctor(null); }} className="px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer">Hủy</button>
-              <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50">
+              <button type="button" onClick={() => { setDoctorFormOpen(false); setEditingDoctor(null); }} className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer whitespace-nowrap">Hủy</button>
+              <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap">
                 <Save size={16} aria-hidden="true" /> {saving ? 'Đang lưu...' : editingDoctor ? 'Lưu thay đổi' : 'Lưu bác sĩ'}
               </button>
             </div>
@@ -493,13 +493,13 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                  <th className="py-2.5 pr-4">Bác sĩ</th>
-                  <th className="py-2.5 pr-4">Số giấy phép</th>
-                  <th className="py-2.5 pr-4">Liên hệ</th>
-                  <th className="py-2.5 pr-4">Trạng thái</th>
-                  <th className="py-2.5 pr-4">Mã hồ sơ</th>
-                  <th className="py-2.5 text-right">Thao tác</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md text-center">
+                  <th className="py-2.5 px-4 text-center">Bác sĩ</th>
+                  <th className="py-2.5 px-4 text-center">Số giấy phép</th>
+                  <th className="py-2.5 px-4 text-center">Liên hệ</th>
+                  <th className="py-2.5 px-4 text-center">Trạng thái</th>
+                  <th className="py-2.5 px-4 text-center">Mã hồ sơ</th>
+                  <th className="py-2.5 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
@@ -514,7 +514,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
                     <td className="py-3 pr-4 font-mono text-mono-sm text-on-surface-variant">{doctor.id}</td>
                     <td className="py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        <button type="button" onClick={() => startEditDoctor(doctor)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer">
+                        <button type="button" onClick={() => startEditDoctor(doctor)} className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer justify-center whitespace-nowrap">
                           <Pencil size={14} aria-hidden="true" /> Sửa
                         </button>
                         {doctor.status === 'ACTIVE' ? (
@@ -522,7 +522,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
                             type="button"
                             disabled={busyDoctorId === doctor.id}
                             onClick={() => void deactivateDoctor(doctor)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-error-container text-on-error-container font-label text-label-sm cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-error-container text-on-error-container font-label text-label-sm cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap"
                           >
                             <UserX size={14} aria-hidden="true" /> Ngừng
                           </button>
@@ -531,7 +531,7 @@ export default function StaffManagementPanel({ hospitalId, hospitalName }: Staff
                             type="button"
                             disabled={busyDoctorId === doctor.id}
                             onClick={() => void enableDoctor(doctor)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap"
                           >
                             <RotateCcw size={14} aria-hidden="true" /> Khôi phục
                           </button>

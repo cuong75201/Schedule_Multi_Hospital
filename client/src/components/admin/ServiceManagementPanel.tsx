@@ -16,7 +16,7 @@ type ServiceManagementPanelProps = {
 };
 
 const fieldClassName =
-  'rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface';
+  'h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest px-3 font-body text-body-md text-on-surface';
 
 const formatPrice = (value: number | null) =>
   value == null ? 'Liên hệ' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
@@ -121,7 +121,7 @@ export default function ServiceManagementPanel({
         <button
           type="button"
           onClick={startCreate}
-          className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer self-start"
+          className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors cursor-pointer self-start justify-center whitespace-nowrap"
         >
           <Plus size={16} aria-hidden="true" />
           <span>Thêm dịch vụ</span>
@@ -131,7 +131,7 @@ export default function ServiceManagementPanel({
       {formOpen && (
         <form
           onSubmit={saveService}
-          className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md"
+          className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-gutter-md"
         >
           <h2 className="font-headline text-title-md text-on-surface">
             {editing ? `Sửa dịch vụ ${editing.code}` : 'Thêm dịch vụ'}
@@ -170,7 +170,7 @@ export default function ServiceManagementPanel({
               <span className="font-label text-label-md text-on-surface">Đơn giá (đ)</span>
               <input type="number" min={0} step={1} value={price} onChange={(event) => setPrice(event.target.value)} className={fieldClassName} />
             </label>
-            <label className="flex items-center gap-2 self-end rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
+            <label className="flex items-center gap-2 self-end rounded-[6px] border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={requiresDoctorSelection}
@@ -180,13 +180,13 @@ export default function ServiceManagementPanel({
             </label>
           </div>
           <div className="flex items-center justify-end gap-gutter-sm border-t border-surface-container pt-gutter-sm">
-            <button type="button" onClick={resetForm} className="px-gutter-md py-2 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer">
+            <button type="button" onClick={resetForm} className="inline-flex items-center justify-center px-3.5 h-9 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-label text-label-md cursor-pointer whitespace-nowrap">
               Hủy
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[6px] bg-primary text-on-primary font-label text-label-md cursor-pointer disabled:opacity-50 justify-center whitespace-nowrap"
             >
               <Save size={16} aria-hidden="true" />
               {saving ? 'Đang lưu...' : 'Lưu dịch vụ'}
@@ -201,10 +201,10 @@ export default function ServiceManagementPanel({
       )}
 
       {viewing && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-headline text-title-md text-on-surface">Chi tiết dịch vụ</h2>
-            <button type="button" onClick={() => setViewing(null)} className="font-label text-label-sm text-primary cursor-pointer">
+            <button type="button" onClick={() => setViewing(null)} className="inline-flex items-center justify-center font-label text-label-sm text-primary cursor-pointer whitespace-nowrap">
               Đóng
             </button>
           </div>
@@ -221,7 +221,7 @@ export default function ServiceManagementPanel({
         </div>
       )}
 
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-[8px] p-gutter-lg">
         {loading ? (
           <p className="font-body text-body-md text-on-surface-variant">Đang tải danh sách dịch vụ...</p>
         ) : services.length === 0 ? (
@@ -235,15 +235,15 @@ export default function ServiceManagementPanel({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                  <th className="py-2.5 pr-4">Mã</th>
-                  <th className="py-2.5 pr-4">Tên dịch vụ</th>
-                  <th className="py-2.5 pr-4">Chuyên khoa</th>
-                  <th className="py-2.5 pr-4">Thời lượng</th>
-                  <th className="py-2.5 pr-4">Đơn giá</th>
-                  <th className="py-2.5 pr-4">Chọn bác sĩ</th>
-                  <th className="py-2.5 pr-4">Trạng thái</th>
-                  <th className="py-2.5 text-right">Thao tác</th>
+                <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md text-center">
+                  <th className="py-2.5 px-4 text-center">Mã</th>
+                  <th className="py-2.5 px-4 text-center">Tên dịch vụ</th>
+                  <th className="py-2.5 px-4 text-center">Chuyên khoa</th>
+                  <th className="py-2.5 px-4 text-center">Thời lượng</th>
+                  <th className="py-2.5 px-4 text-center">Đơn giá</th>
+                  <th className="py-2.5 px-4 text-center">Chọn bác sĩ</th>
+                  <th className="py-2.5 px-4 text-center">Trạng thái</th>
+                  <th className="py-2.5 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
@@ -266,10 +266,10 @@ export default function ServiceManagementPanel({
                     </td>
                     <td className="py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        <button type="button" onClick={() => setViewing(service)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-sm cursor-pointer">
+                        <button type="button" onClick={() => setViewing(service)} className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] border border-outline-variant bg-surface-container-lowest font-label text-label-sm cursor-pointer justify-center whitespace-nowrap">
                           <Eye size={14} aria-hidden="true" /> Xem
                         </button>
-                        <button type="button" onClick={() => startEdit(service)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer">
+                        <button type="button" onClick={() => startEdit(service)} className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[6px] bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer justify-center whitespace-nowrap">
                           <Pencil size={14} aria-hidden="true" /> Sửa
                         </button>
                       </div>
