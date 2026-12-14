@@ -16,7 +16,7 @@ import { useStaffContext } from '@/layout/staff/StaffLayout';
 import type { AppointmentStatus, HospitalDispatchItem } from '@/response/AppointmentResponse';
 import type { DoctorSchedule } from '@/response/DoctorScheduleResponse';
 import type { Department, HospitalPolicy } from '@/response/HospitalDetailResponse';
-import type { ReceptionWindow } from '@/response/ReceptionWindowResponse';
+import type { HospitalReceptionWindow, WindowStatus } from '@/response/ReceptionWindowResponse';
 import type { Service } from '@/response/ServiceResponse';
 import {
   type AppointmentStatusHistoryItem,
@@ -33,7 +33,7 @@ import {
   transitionAppointmentStatus,
 } from '@/service/AppointmentService';
 import { getHospitalSchedules } from '@/service/DoctorScheduleService';
-import { getReceptionWindows } from '@/service/ReceptionWindowService';
+import { getHospitalReceptionWindows } from '@/service/ReceptionWindowService';
 import {
   getEffectiveHospitalPolicy,
   getHospitalDepartments,
@@ -60,6 +60,12 @@ const QUEUE_STATUS_BADGE: Record<AppointmentStatus, string> = {
 const SCHEDULE_STATUS_BADGE: Record<DoctorSchedule['status'], string> = {
   ACTIVE: 'bg-success-container text-on-success-container',
   LEAVE: 'bg-warning-container text-on-warning-container',
+};
+
+const WINDOW_STATUS_BADGE: Record<WindowStatus, string> = {
+  OPEN: 'bg-success-container text-on-success-container',
+  FULL: 'bg-warning-container text-on-warning-container',
+  CLOSED: 'bg-error-container text-on-error-container',
 };
 
 function getTodayDateString(): string {
@@ -104,7 +110,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
   // Schedules & reception windows lookup state
   const [selectedDate, setSelectedDate] = useState(getTodayDateString);
   const [selectedWindowServiceId, setSelectedWindowServiceId] = useState('');
-  const [receptionWindows, setReceptionWindows] = useState<ReceptionWindow[]>([]);
+  const [receptionWindows, setReceptionWindows] = useState<HospitalReceptionWindow[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -138,7 +144,6 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
           if (schRes && !('failed' in schRes) && schRes.result) setSchedules(schRes.result);
           if (svcRes && !('failed' in svcRes) && svcRes.result) {
             setServices(svcRes.result);
-            setSelectedWindowServiceId((prev) => prev || svcRes.result?.[0]?.id || '');
           }
         } else if (section === 'services') {
           const [deptRes, svcRes] = await Promise.all([
@@ -176,14 +181,20 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
   }, [hospitalId, section, dispatchAttempt, selectedDate, selectedPolicyServiceId]);
 
   useEffect(() => {
-    if (section !== 'schedules' || !selectedWindowServiceId || !selectedDate) {
+    if (section !== 'schedules' || !selectedDate) {
       setReceptionWindows([]);
       return;
     }
     const controller = new AbortController();
     executeRef
       .current(
-        () => getReceptionWindows(hospitalId, selectedWindowServiceId, selectedDate, controller.signal),
+        () =>
+          getHospitalReceptionWindows(
+            hospitalId,
+            selectedDate,
+            selectedWindowServiceId || undefined,
+            controller.signal,
+          ),
         controller.signal,
       )
       .then((res) => {
@@ -940,14 +951,14 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
 
         <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
-            <h2 className="font-headline text-title-md text-on-surface">Khung tiếp nhận theo dịch vụ</h2>
+            <h2 className="font-headline text-title-md text-on-surface">Khung tiếp nhận theo ngày</h2>
             <div className="sm:w-80">
               <SelectDropdown
                 value={selectedWindowServiceId}
                 onChange={setSelectedWindowServiceId}
                 ariaLabel="Chọn dịch vụ xem khung giờ"
                 options={[
-                  { value: '', label: '-- Chọn dịch vụ --' },
+                  { value: '', label: 'Tất cả dịch vụ' },
                   ...services.map((s) => ({ value: s.id, label: `${s.code} — ${s.name}` })),
                 ]}
               />
@@ -956,7 +967,7 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
 
           {receptionWindows.length === 0 ? (
             <p className="font-body text-body-sm text-on-surface-variant">
-              Không có khung tiếp nhận mở cho dịch vụ này vào ngày {selectedDate}.
+              Chưa có khung tiếp nhận nào vào ngày {selectedDate}.
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
@@ -967,15 +978,24 @@ export default function HospitalStaffPage({ section }: HospitalStaffPageProps) {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-mono-md text-on-surface tabular-nums">
-                      {win.startTime.slice(11, 16)} – {win.endTime.slice(11, 16)}
+                      {formatScheduleTime(win.startTime)} – {formatScheduleTime(win.endTime)}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-label text-label-sm ${WINDOW_STATUS_BADGE[win.status]}`}
+                    >
                       {win.status}
                     </span>
                   </div>
+                  <span className="font-label text-label-md text-on-surface">
+                    {win.serviceCode} — {win.serviceName}
+                  </span>
                   <span className="font-body text-body-sm text-on-surface-variant">
-                    Sức chứa: <strong className="text-on-surface">{win.capacity}</strong> · Overbooking tối đa:{' '}
-                    <strong className="text-on-surface">{win.overbookingLimit}</strong>
+                    {win.doctorName ?? 'Phân bổ theo khoa'}
+                  </span>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Đã đặt: <strong className="text-on-surface">{win.bookedCount}/{win.capacity}</strong>
+                    {win.overbookingLimit > 0 ? ` (+${win.overbookingLimit})` : ''} · Còn{' '}
+                    <strong className="text-primary">{win.available}</strong> chỗ
                   </span>
                 </div>
               ))}

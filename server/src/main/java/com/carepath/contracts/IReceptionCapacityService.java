@@ -1,6 +1,7 @@
 package com.carepath.contracts;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -125,6 +126,60 @@ public interface IReceptionCapacityService {
                 String windowId
         );
 
+        EffectiveCapacity getAvailableCapacity(
+                UUID windowId
+        );
+
+        ReceptionWindowDraft generateReceptionWindows(
+                UUID hospitalId,
+                UUID scheduleId,
+                UUID serviceId
+        );
+
+        HospitalReceptionWindow createHospitalWindow(
+                UUID hospitalId,
+                UUID serviceId,
+                UUID scheduleId,
+                LocalDate windowDate,
+                LocalTime startTime,
+                LocalTime endTime,
+                int capacity,
+                Integer overbookingLimit
+        );
+
+        List<HospitalReceptionWindow> generateBatchWindowsFromSchedule(
+                UUID hospitalId,
+                UUID scheduleId,
+                UUID serviceId,
+                int slotDurationMin,
+                int capacityPerSlot,
+                Integer overbookingLimitPerSlot
+        );
+
+        List<HospitalReceptionWindow> listHospitalWindows(
+                UUID hospitalId,
+                LocalDate windowDate,
+                UUID serviceId
+        );
+
+        HospitalReceptionWindow updateHospitalWindowCapacity(
+                UUID hospitalId,
+                UUID windowId,
+                int capacity,
+                int overbookingLimit
+        );
+
+        HospitalReceptionWindow closeHospitalWindow(
+                UUID hospitalId,
+                UUID windowId,
+                String reason
+        );
+
+        HospitalReceptionWindow reopenHospitalWindow(
+                UUID hospitalId,
+                UUID windowId
+        );
+
         record ReceptionWindowDraft(
                 String hospitalId,
                 String departmentId,
@@ -150,6 +205,29 @@ public interface IReceptionCapacityService {
                 ZonedDateTime endTime,
                 int capacity,
                 int overbookingLimit,
+                WindowStatus status,
+                ZonedDateTime createdAt,
+                ZonedDateTime updatedAt
+        ) {}
+
+        record HospitalReceptionWindow(
+                String id,
+                String hospitalId,
+                String departmentId,
+                String departmentName,
+                String serviceId,
+                String serviceCode,
+                String serviceName,
+                String doctorId,
+                String doctorName,
+                String scheduleId,
+                LocalDate windowDate,
+                ZonedDateTime startTime,
+                ZonedDateTime endTime,
+                int capacity,
+                int overbookingLimit,
+                int bookedCount,
+                int available,
                 WindowStatus status,
                 ZonedDateTime createdAt,
                 ZonedDateTime updatedAt

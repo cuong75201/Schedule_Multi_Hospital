@@ -1,11 +1,14 @@
-import { CalendarClock, Clock, Pencil, Plus, Save, UserRound } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { CalendarClock, CalendarPlus, Clock, Pencil, Plus, Save, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import ReceptionWindowManagementPanel from '@/components/admin/ReceptionWindowManagementPanel';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { useToast } from '@/context/Toast.context';
 import useCallApi from '@/hook/useCallApi';
-import type { Department } from '@/response/HospitalDetailResponse';
 import type { Doctor } from '@/response/DoctorResponse';
 import type { DoctorSchedule } from '@/response/DoctorScheduleResponse';
+import type { Department } from '@/response/HospitalDetailResponse';
+import type { HospitalReceptionWindow } from '@/response/ReceptionWindowResponse';
+import type { Service } from '@/response/ServiceResponse';
 import {
   createDoctorSchedule,
   getHospitalDoctors,
@@ -13,7 +16,8 @@ import {
   setScheduleLeave,
   updateDoctorSchedule,
 } from '@/service/DoctorScheduleService';
-import { getHospitalDepartments } from '@/service/TenantService';
+import { getHospitalReceptionWindows } from '@/service/ReceptionWindowService';
+import { getHospitalDepartments, getServiceListByHospital } from '@/service/TenantService';
 
 type ScheduleManagementPanelProps = {
   hospitalId: string;
@@ -80,6 +84,15 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
   const [schedules, setSchedules] = useState<DoctorSchedule[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [windows, setWindows] = useState<HospitalReceptionWindow[]>([]);
+  const [windowsLoading, setWindowsLoading] = useState(true);
+  const [windowsReloadNonce, setWindowsReloadNonce] = useState(0);
+  const [preselectedScheduleRequest, setPreselectedScheduleRequest] = useState<{
+    scheduleId: string;
+    mode: 'single' | 'batch';
+    nonce: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<DoctorSchedule | null>(null);
@@ -103,7 +116,8 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
     void Promise.all([
       executeRef.current(() => getHospitalDoctors(hospitalId, controller.signal), controller.signal),
       executeRef.current(() => getHospitalDepartments(hospitalId, controller.signal), controller.signal),
-    ]).then(([doctorResponse, departmentResponse]) => {
+      executeRef.current(() => getServiceListByHospital(hospitalId, '0', '100', undefined, controller.signal), controller.signal),
+    ]).then(([doctorResponse, departmentResponse, serviceResponse]) => {
       if (controller.signal.aborted) return;
       if (doctorResponse && !('failed' in doctorResponse) && doctorResponse.result) {
         setDoctors(doctorResponse.result);
@@ -112,6 +126,9 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
       if (departmentResponse && !('failed' in departmentResponse) && departmentResponse.result) {
         setDepartments(departmentResponse.result);
       }
+      if (serviceResponse && !('failed' in serviceResponse) && serviceResponse.result) {
+        setServices(serviceResponse.result);
+      }
     });
     return () => controller.abort();
   }, [hospitalId]);
@@ -119,10 +136,11 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    executeRef.current(
-      () => getHospitalSchedules(hospitalId, toHospitalDateTime(scheduleDate, '00:00', timezone), controller.signal),
-      controller.signal,
-    )
+    executeRef
+      .current(
+        () => getHospitalSchedules(hospitalId, toHospitalDateTime(scheduleDate, '00:00', timezone), controller.signal),
+        controller.signal,
+      )
       .then((response) => {
         if (response && !('failed' in response) && response.result) setSchedules(response.result);
       })
@@ -131,6 +149,28 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
       });
     return () => controller.abort();
   }, [hospitalId, scheduleDate, timezone]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setWindowsLoading(true);
+    executeRef
+      .current(() => getHospitalReceptionWindows(hospitalId, scheduleDate, undefined, controller.signal), controller.signal)
+      .then((response) => {
+        if (response && !('failed' in response) && response.result) {
+          setWindows(response.result);
+        } else if (!controller.signal.aborted) {
+          setWindows([]);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setWindowsLoading(false);
+      });
+    return () => controller.abort();
+  }, [hospitalId, scheduleDate, windowsReloadNonce]);
+
+  const handleWindowsChanged = useCallback(() => {
+    setWindowsReloadNonce((prev) => prev + 1);
+  }, []);
 
   const createSchedule = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -226,13 +266,18 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
     return Number.isNaN(date.getTime()) ? value : formatter.format(date);
   };
 
+  const activeScheduleCount = schedules.filter((s) => s.status === 'ACTIVE').length;
+  const openWindowCount = windows.filter((w) => w.status === 'OPEN').length;
+  const totalCapacity = windows.reduce((sum, w) => sum + w.capacity, 0);
+  const totalBooked = windows.reduce((sum, w) => sum + w.bookedCount, 0);
+
   return (
     <section className="flex flex-col gap-gutter-lg">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-1">
           <h1 className="font-headline text-headline-md text-on-surface">Lịch trực &amp; Khung giờ tiếp nhận</h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Xem lịch theo ngày, tạo ca trực và đánh dấu ca nghỉ cho bác sĩ.
+            Quản lý ca trực bác sĩ và mở khung tiếp nhận bệnh nhân theo ngày.
           </p>
         </div>
         <div className="flex items-end gap-gutter-sm">
@@ -243,6 +288,34 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
           <button type="button" onClick={startCreateSchedule} className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md cursor-pointer">
             <Plus size={16} aria-hidden="true" /> Thêm ca
           </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-1">
+          <span className="font-label text-label-sm text-on-surface-variant">Ca trực hoạt động</span>
+          <div className="flex items-baseline justify-between">
+            <span className="font-headline text-headline-md text-on-surface tabular-nums">
+              {activeScheduleCount}
+            </span>
+            <span className="font-body text-body-sm text-on-surface-variant">Tổng {schedules.length} ca</span>
+          </div>
+        </div>
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-1">
+          <span className="font-label text-label-sm text-on-surface-variant">Khung tiếp nhận đang mở</span>
+          <div className="flex items-baseline justify-between">
+            <span className="font-headline text-headline-md text-primary tabular-nums">{openWindowCount}</span>
+            <span className="font-body text-body-sm text-on-surface-variant">Tổng {windows.length} khung</span>
+          </div>
+        </div>
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-1">
+          <span className="font-label text-label-sm text-on-surface-variant">Lượt đặt / Sức chứa ngày</span>
+          <div className="flex items-baseline justify-between">
+            <span className="font-headline text-headline-md text-on-surface tabular-nums">
+              {totalBooked} / {totalCapacity}
+            </span>
+            <span className="font-body text-body-sm text-on-surface-variant">chỗ tiêu chuẩn</span>
+          </div>
         </div>
       </div>
 
@@ -313,7 +386,8 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
         </form>
       )}
 
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <h2 className="font-headline text-title-lg text-on-surface">Ca trực bác sĩ</h2>
         {loading ? (
           <p className="font-body text-body-md text-on-surface-variant">Đang tải lịch trực...</p>
         ) : schedules.length === 0 ? (
@@ -345,8 +419,33 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
                         {formatDateTime(schedule.startTime, timeFormatter)} – {formatDateTime(schedule.endTime, timeFormatter)} · {formatDateTime(schedule.startTime, dateFormatter)}
                       </span>
                     </td>
-                    <td className="py-3 pr-4">{schedule.status}</td>
+                    <td className="py-3 pr-4">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                          schedule.status === 'ACTIVE'
+                            ? 'bg-success-container text-on-success-container'
+                            : 'bg-warning-container text-on-warning-container'
+                        }`}
+                      >
+                        {schedule.status}
+                      </span>
+                    </td>
                     <td className="py-3 text-right">
+                      {schedule.status === 'ACTIVE' && leaveScheduleId !== schedule.id && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreselectedScheduleRequest((prev) => ({
+                              scheduleId: schedule.id,
+                              mode: 'batch',
+                              nonce: (prev?.nonce ?? 0) + 1,
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 mr-1 rounded-md bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container cursor-pointer"
+                        >
+                          <CalendarPlus size={14} aria-hidden="true" /> Mở khung
+                        </button>
+                      )}
                       {schedule.status === 'ACTIVE' && leaveScheduleId !== schedule.id && (
                         <button type="button" onClick={() => startEditSchedule(schedule)} className="inline-flex items-center gap-1 px-2.5 py-1.5 mr-1 rounded-md bg-primary-soft text-on-primary-soft font-label text-label-sm cursor-pointer">
                           <Pencil size={14} aria-hidden="true" /> Sửa
@@ -372,6 +471,19 @@ export default function ScheduleManagementPanel({ hospitalId, timezone }: Schedu
           </div>
         )}
       </div>
+
+      <ReceptionWindowManagementPanel
+        hospitalId={hospitalId}
+        timezone={timezone}
+        scheduleDate={scheduleDate}
+        schedules={schedules}
+        doctors={doctors}
+        services={services}
+        windows={windows}
+        loading={windowsLoading}
+        preselectedScheduleRequest={preselectedScheduleRequest}
+        onWindowsChanged={handleWindowsChanged}
+      />
     </section>
   );
 }
