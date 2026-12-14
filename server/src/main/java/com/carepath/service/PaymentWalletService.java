@@ -2,7 +2,6 @@ package com.carepath.service;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -39,6 +38,7 @@ import com.carepath.repository.PaymentWebhookEventRepository;
 import com.carepath.repository.UserAccountRepository;
 import com.carepath.repository.WalletTransactionRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.carepath.contracts.IPaymentGateway;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,8 +47,6 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @RequiredArgsConstructor
 public class PaymentWalletService implements IPaymentWalletService {
-    static final String MOCK = "MOCK";
-    static final String VNPAY = "VNPAY";
     private static final String HMAC = "HmacSHA256";
 
     private final PaymentRepository paymentRepository;
@@ -58,7 +56,7 @@ public class PaymentWalletService implements IPaymentWalletService {
     private final AppointmentRepository appointmentRepository;
     private final UserAccountRepository userAccountRepository;
     private final HospitalStaffRepository staffRepository;
-    private final VnpayGateway vnpay;
+    private final PaymentGatewayFactory gatewayFactory;
     // Boot 4 không còn bean Jackson 2 ObjectMapper; dùng bản cục bộ như AuthEntryPointJwt.
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -67,38 +65,44 @@ public class PaymentWalletService implements IPaymentWalletService {
     @Value("${app.payment.mock-enabled:false}")
     private boolean mockEnabled;
 
+    @Value("${app.payment.expire-minutes:15}")
+    private long defaultExpireMinutes;
+
     @Override
     @Transactional
     public OnlinePaymentIntent createOnlinePayment(String appointmentId, UUID accountId, String provider, String clientIp) {
-        String gateway = provider == null || provider.isBlank() ? (vnpay.enabled() ? VNPAY : MOCK) : provider.toUpperCase();
-        if (VNPAY.equals(gateway)) {
-            if (!vnpay.enabled()) {
-                throw new AppException(ErrorCode.VNPAY_NOT_CONFIGURED);
-            }
-        } else if (MOCK.equals(gateway)) {
-            if (!mockEnabled) {
-                throw new AppException(ErrorCode.MOCK_GATEWAY_DISABLED);
-            }
-        } else {
-            throw new AppException(ErrorCode.PAYMENT_NOT_ALLOWED);
+        if (provider == null || provider.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_KEY);
         }
-        // findByIdAndPatient_Id khóa dòng lịch hẹn: hai request đồng thời được xếp hàng, không tạo hai payment.
+
+        try {
+            IPaymentGateway.PaymentProvider.valueOf(provider.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new AppException(ErrorCode.PAYMENT_PROVIDER_NOT_SUPPORTED);
+        }
+
         AppointmentEntity appointment = ownedAppointment(appointmentId, accountId, true);
         BigDecimal amount = appointment.getService().getPrice();
         if (!isPayable(appointment) || amount == null || amount.signum() <= 0
                 || paymentRepository.existsByAppointment_IdAndStatusIn(appointment.getId(), List.of(PaymentStatus.SUCCESS))) {
             throw new AppException(ErrorCode.PAYMENT_NOT_ALLOWED);
         }
-        // Đã có giao dịch online đang chờ cùng cổng và chưa hết hạn: dùng lại (bấm đúp, mở lại), không tạo thêm.
-        // Cổng khác hoặc đã quá hạn thì hủy để lần này tạo giao dịch mới.
+
+
+
         var pending = paymentRepository.findFirstByAppointment_IdAndChannelAndStatusOrderByCreatedAtDesc(
                 appointment.getId(), PaymentChannel.ONLINE, PaymentStatus.PENDING);
         PaymentEntity payment = null;
         if (pending.isPresent()) {
             PaymentEntity existing = pending.get();
-            boolean reusable = gateway.equals(existing.getGatewayProvider())
-                    && (!VNPAY.equals(gateway) || existing.getCreatedAt()
-                            .plusMinutes(vnpay.expireMinutes()).isAfter(LocalDateTime.now()));
+            // boolean reusable = provider.equalsIgnoreCase(existing.getGatewayProvider())
+            //         && (!VNPAY.equalsIgnoreCase(provider) || existing.getCreatedAt()
+            //                 .plusMinutes(gatewayFactory.getGateway(IPaymentGateway.PaymentProvider.VNPAY).expireMinutes())
+            //                 .isAfter(LocalDateTime.now()));
+            boolean reusable = provider.equalsIgnoreCase(existing.getGatewayProvider())
+                    && (!IPaymentGateway.PaymentProvider.VNPAY.name().equalsIgnoreCase(provider) || existing.getCreatedAt()
+                            .plusMinutes(defaultExpireMinutes)
+                            .isAfter(LocalDateTime.now()));
             if (reusable) {
                 payment = existing;
             } else {
@@ -114,49 +118,66 @@ public class PaymentWalletService implements IPaymentWalletService {
                     .method(PaymentMethod.ONLINE_GATEWAY)
                     .channel(PaymentChannel.ONLINE)
                     .status(PaymentStatus.PENDING)
-                    .gatewayProvider(gateway)
-                    .gatewayTxnId(VNPAY.equals(gateway) ? "VNP" + UUID.randomUUID().toString().replace("-", "")
-                            : "MOCK-" + UUID.randomUUID())
+                    .gatewayProvider(provider.toUpperCase())
+                    .gatewayTxnId(provider + UUID.randomUUID().toString().replace("-", ""))
                     .build());
         }
-        String payUrl = VNPAY.equals(gateway)
-                ? vnpay.buildPayUrl(payment.getGatewayTxnId(), amount, "Thanh toan lich kham " + payment.getGatewayTxnId(),
-                        clientIp == null || clientIp.isBlank() ? "127.0.0.1" : clientIp, payment.getCreatedAt())
-                : "/payment/mock-gateway?paymentId=" + payment.getId();
-        return new OnlinePaymentIntent(toPayment(payment), payUrl);
+
+        IPaymentGateway gateway = gatewayFactory.getGateway(IPaymentGateway.PaymentProvider.valueOf(provider.toUpperCase()));
+
+        IPaymentGateway.PaymentRequest request = new IPaymentGateway.PaymentRequest(
+            payment.getGatewayTxnId(),
+            amount.longValue(),
+            "Thanh toan lich kham " + payment.getGatewayTxnId(),
+            clientIp == null || clientIp.isBlank() ? "127.0.0.1" : clientIp,
+            gateway.getReturnUrl(),
+            null
+        );
+
+        IPaymentGateway.PaymentResponse response = gateway.createPayment(request);
+        
+        return new OnlinePaymentIntent(toPayment(payment), response.paymentUrl(), response.qrCodeUrl());
     }
 
     @Override
-    @Transactional
-    public VnpayResult handleVnpayCallback(Map<String, String> params) {
-        if (!vnpay.verify(params)) {
-            return new VnpayResult("97", "Invalid signature", null);
+    public PaymentGatewayResponse handlePaymentGatewayCallback(String provider, Map<String, String> params) {
+        if (provider == null || provider.isBlank()) {
+            throw new AppException(ErrorCode.PAYMENT_PROVIDER_NOT_SUPPORTED);
         }
-        PaymentEntity payment = paymentRepository.findByGatewayTxnIdForUpdate(params.get("vnp_TxnRef")).orElse(null);
-        if (payment == null || !VNPAY.equals(payment.getGatewayProvider())) {
-            return new VnpayResult("01", "Order not found", null);
-        }
-        BigDecimal paid;
+
         try {
-            paid = new BigDecimal(params.getOrDefault("vnp_Amount", "")).movePointLeft(2);
-        } catch (NumberFormatException e) {
-            return new VnpayResult("04", "Invalid amount", toPayment(payment));
+            IPaymentGateway.PaymentProvider.valueOf(provider.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new AppException(ErrorCode.PAYMENT_PROVIDER_NOT_SUPPORTED);
         }
-        if (payment.getAmount().compareTo(paid) != 0) {
-            return new VnpayResult("04", "Invalid amount", toPayment(payment));
+
+
+        IPaymentGateway gateway = gatewayFactory.getGateway(IPaymentGateway.PaymentProvider.valueOf(provider.toUpperCase()));
+
+        IPaymentGateway.CallbackResult result = gateway.verifyCallback(Map.of(), Map.copyOf(params));
+
+        if (!result.isSuccess()) {
+            throw new AppException(ErrorCode.INVALID_KEY);
         }
+
+        PaymentEntity payment = paymentRepository.findByGatewayTxnIdForUpdate(result.orderId()).orElse(null);
+        if (payment == null || !provider.equalsIgnoreCase(payment.getGatewayProvider())) {
+            return new PaymentGatewayResponse(result.orderId(), result.transactionId(), result.amount(), false, "Order not found or provider mismatch", PayMentCode.NOT_FOUND);
+        }
+
+        if (payment.getAmount().compareTo(result.amount()) != 0 || !provider.equalsIgnoreCase(payment.getGatewayProvider())) {
+            return new PaymentGatewayResponse(result.orderId(), result.transactionId(), result.amount(), false, "Invalid amount or provider", PayMentCode.INVALID_AMOUNT);
+        }
+
         boolean wasPending = payment.getStatus() == PaymentStatus.PENDING;
-        boolean success = "00".equals(params.get("vnp_ResponseCode")) && "00".equals(params.get("vnp_TransactionStatus"));
-        // Cùng một kết quả có thể tới cả bằng IPN và return URL: eventId theo mã giao dịch VNPay để chỉ xử lý một lần.
-        String eventId = payment.getGatewayTxnId() + ":" + params.getOrDefault("vnp_TransactionNo", "0") + ":"
-                + params.getOrDefault("vnp_ResponseCode", "");
-        Map<String, Object> payload = new java.util.HashMap<>(params);
-        payload.remove(VnpayGateway.HASH);
-        processEvent(VNPAY, eventId, payment, success, payload, false);
-        // Mã 02 báo VNPay rằng đơn này đã được xác nhận trước đó (không phải lỗi, VNPay sẽ không gọi lại).
-        return wasPending
-                ? new VnpayResult("00", "Confirm Success", toPayment(payment))
-                : new VnpayResult("02", "Order already confirmed", toPayment(payment));
+        boolean success = result.isSuccess();
+        String eventId = payment.getGatewayTxnId() + ":" + result.transactionId() + ":" + (success ? "SUCCESS" : "FAILED");
+        processEvent(provider.toUpperCase(), eventId, payment, success, Map.copyOf(params), false);
+
+        return 
+            wasPending
+                ? new PaymentGatewayResponse(result.orderId(), result.transactionId(), result.amount(), true, "Payment processed successfully", PayMentCode.SUCCESS)
+                : new PaymentGatewayResponse(result.orderId(), result.transactionId(), result.amount(), false, "Order already confirmed", PayMentCode.ALREADY_CONFIRMED);
     }
 
     private static boolean isPayable(AppointmentEntity appointment) {
@@ -205,29 +226,29 @@ public class PaymentWalletService implements IPaymentWalletService {
     @Override
     @Transactional
     public void handleGatewayWebhook(String signature, String rawBody) {
-        if (webhookSecret.isBlank() || signature == null || !MessageDigest.isEqual(
-                sign(rawBody).getBytes(StandardCharsets.UTF_8), signature.getBytes(StandardCharsets.UTF_8))) {
-            throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
-        }
-        Map<String, Object> payload;
-        try {
-            payload = objectMapper.readValue(rawBody, new com.fasterxml.jackson.core.type.TypeReference<>() {});
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        String eventId = text(payload.get("eventId"));
-        String txn = text(payload.get("gatewayTxnId"));
-        String status = text(payload.get("status"));
-        BigDecimal amount = decimal(payload.get("amount"));
-        if (eventId == null || txn == null || amount == null || !("SUCCESS".equals(status) || "FAILED".equals(status))) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        PaymentEntity payment = paymentRepository.findByGatewayTxnIdForUpdate(txn)
-                .orElseThrow(() -> new AppException(ErrorCode.PAYMENT_NOT_FOUND));
-        if (payment.getAmount().compareTo(amount) != 0 || !MOCK.equals(payment.getGatewayProvider())) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        processEvent(MOCK, eventId, payment, "SUCCESS".equals(status), payload, true);
+        // if (webhookSecret.isBlank() || signature == null || !MessageDigest.isEqual(
+        //         sign(rawBody).getBytes(StandardCharsets.UTF_8), signature.getBytes(StandardCharsets.UTF_8))) {
+        //     throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
+        // }
+        // Map<String, Object> payload;
+        // try {
+        //     payload = objectMapper.readValue(rawBody, new com.fasterxml.jackson.core.type.TypeReference<>() {});
+        // } catch (Exception e) {
+        //     throw new AppException(ErrorCode.INVALID_KEY);
+        // }
+        // String eventId = text(payload.get("eventId"));
+        // String txn = text(payload.get("gatewayTxnId"));
+        // String status = text(payload.get("status"));
+        // BigDecimal amount = decimal(payload.get("amount"));
+        // if (eventId == null || txn == null || amount == null || !("SUCCESS".equals(status) || "FAILED".equals(status))) {
+        //     throw new AppException(ErrorCode.INVALID_KEY);
+        // }
+        // PaymentEntity payment = paymentRepository.findByGatewayTxnIdForUpdate(txn)
+        //         .orElseThrow(() -> new AppException(ErrorCode.PAYMENT_NOT_FOUND));
+        // if (payment.getAmount().compareTo(amount) != 0 || !MOCK.equals(payment.getGatewayProvider())) {
+        //     throw new AppException(ErrorCode.INVALID_KEY);
+        // }
+        // processEvent(MOCK, eventId, payment, "SUCCESS".equals(status), payload, true);
     }
 
     private static String text(Object value) {
@@ -245,22 +266,23 @@ public class PaymentWalletService implements IPaymentWalletService {
     @Override
     @Transactional
     public Payment confirmMockPayment(String paymentId, UUID accountId, boolean success) {
-        if (!mockEnabled) {
-            throw new AppException(ErrorCode.MOCK_GATEWAY_DISABLED);
-        }
-        PaymentEntity payment = paymentRepository.findByIdForUpdate(parse(paymentId))
-                .orElseThrow(() -> new AppException(ErrorCode.PAYMENT_NOT_FOUND));
-        UUID patientId = userAccountRepository.findById(accountId)
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATE)).getPatient().getId();
-        // Chỉ giao dịch của cổng giả lập mới tự xác nhận được; giao dịch VNPay chỉ đổi trạng thái qua callback có chữ ký.
-        if (!payment.getPatient().getId().equals(patientId) || payment.getChannel() != PaymentChannel.ONLINE
-                || !MOCK.equals(payment.getGatewayProvider())) {
-            throw new AppException(ErrorCode.PAYMENT_NOT_FOUND);
-        }
-        Map<String, Object> payload = Map.of("gatewayTxnId", payment.getGatewayTxnId(),
-                "status", success ? "SUCCESS" : "FAILED", "amount", payment.getAmount(), "source", "mock-confirm");
-        processEvent(MOCK, "mock-" + UUID.randomUUID(), payment, success, payload, true);
-        return toPayment(payment);
+        throw new AppException(ErrorCode.MOCK_GATEWAY_DISABLED);
+        // if (!mockEnabled) {
+        //     throw new AppException(ErrorCode.MOCK_GATEWAY_DISABLED);
+        // }
+        // PaymentEntity payment = paymentRepository.findByIdForUpdate(parse(paymentId))
+        //         .orElseThrow(() -> new AppException(ErrorCode.PAYMENT_NOT_FOUND));
+        // UUID patientId = userAccountRepository.findById(accountId)
+        //         .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATE)).getPatient().getId();
+        // // Chỉ giao dịch của cổng giả lập mới tự xác nhận được; giao dịch VNPay chỉ đổi trạng thái qua callback có chữ ký.
+        // if (!payment.getPatient().getId().equals(patientId) || payment.getChannel() != PaymentChannel.ONLINE
+        //         || !MOCK.equals(payment.getGatewayProvider())) {
+        //     throw new AppException(ErrorCode.PAYMENT_NOT_FOUND);
+        // }
+        // Map<String, Object> payload = Map.of("gatewayTxnId", payment.getGatewayTxnId(),
+        //         "status", success ? "SUCCESS" : "FAILED", "amount", payment.getAmount(), "source", "mock-confirm");
+        // processEvent(MOCK, "mock-" + UUID.randomUUID(), payment, success, payload, true);
+        // return toPayment(payment);
     }
 
     /** Ghi sự kiện (unique provider+eventId chống xử lý trùng) rồi áp dụng kết quả lên payment và ví. */

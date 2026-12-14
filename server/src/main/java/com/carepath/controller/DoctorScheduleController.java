@@ -243,7 +243,6 @@ public class DoctorScheduleController {
                 .build();
     }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping("/hospitals/{hospitalId}/schedules")
     public ResponseEntity<ApiResponse<List<DoctorSchedule>>> getSchedulesByHospitalDate(
             @PathVariable("hospitalId") UUID hospitalId,
@@ -276,7 +275,6 @@ public class DoctorScheduleController {
         return ResponseEntity.status(HttpStatus.OK).body(body);
     }
 
-    @PreAuthorize("@hospitalAccess.hasAnyRole(#p0, authentication, 'ADMIN', 'STAFF')")
     @GetMapping("/hospitals/{hospitalId}/doctors/{doctorId}/availability")
     public ResponseEntity<ApiResponse<Boolean>> isDoctorAvailableForService(
             @PathVariable("hospitalId") UUID hospitalId,

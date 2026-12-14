@@ -5,7 +5,7 @@ import axios, {
   type AxiosResponse,
 } from "axios";
 
-const VITE_BASE_URL = import.meta.env.VITE_BASE_URL;
+const VITE_BASE_URL = import.meta.env.VITE_BASE_URL || "/api";
 const ACCESS_TOKEN_KEY = "accessToken";
 
 export const tokenStorage = {

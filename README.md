@@ -30,21 +30,59 @@ npm run dev
 
 ## Chạy bằng Docker Compose
 
-Từ thư mục gốc dự án:
+Dự án hỗ trợ cả môi trường **Development** (hot-reload + Mailpit) và **Production** (tối ưu build, Nginx reverse proxy, non-root backend).
+
+### 1. Môi trường Development (`docker-compose.dev.yml`)
+
+Chạy ngay với cấu hình dev mặc định (hoặc copy `.env.dev.example` sang `.env.dev` để tùy chỉnh):
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --build
+```
+
+Hoặc dùng file `.env.dev`:
+
+```bash
+cp .env.dev.example .env.dev
+docker compose -f docker-compose.dev.yml --env-file .env.dev up -d --build
+```
+
+- **Client (Vite HMR):** http://localhost:5173 (tự động proxy `/api/` sang `server:8080`)
+- **Server (Spring Boot DevTools + Live Compile):** http://localhost:8080 (Remote Debug port `5005`)
+- **Mailpit UI (xem email OTP local):** http://localhost:8025
+- **PostgreSQL:** `localhost:5432` (`carepath` / `carepath_dev`)
+- **Redis:** `127.0.0.1:6379`
+
+Nạp dữ liệu bệnh viện mẫu (sau khi `server` đã khởi động và tạo bảng):
+
+```bash
+docker compose -f docker-compose.dev.yml exec -T postgres psql -U carepath -d carepath < server/scripts/seed-hospitals.sql
+```
+
+### 2. Môi trường Production (`docker-compose.prod.yml`)
+
+Tạo `.env.prod` từ `.env.prod.example` và điền đầy đủ các secret (`POSTGRES_PASSWORD`, `OTP_HMAC_SECRET`, `JWT_SECRET_KEY`, cấu hình SMTP, `CORS_ALLOWED_ORIGINS`):
+
+```bash
+cp .env.prod.example .env.prod
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+- **Client + Reverse Proxy (Nginx):** http://localhost (hoặc port `CLIENT_PORT` cấu hình trong `.env.prod`)
+- Request tới `/api/` được Nginx chuyển tiếp nội bộ sang `server:8080`; PostgreSQL, Redis và Backend không mở port ra ngoài host.
+- Nếu chạy lần đầu với database trắng chưa có migration tạo bảng, hãy tạm đặt `SPRING_JPA_HIBERNATE_DDL_AUTO=update` trong `.env.prod` cho lần khởi chạy đầu tiên, sau đó đổi lại thành `validate`.
+
+### 3. Chạy nhanh mặc định (`docker-compose.yml`)
 
 ```bash
 cp .env.example .env
-docker compose up --build -d
+docker compose up -d --build
 ```
 
-- Client (Nginx): http://localhost:3000
-- Server (Spring Boot): http://localhost:8080
-- PostgreSQL: `localhost:5432`, database `carepath`
-- Request tới `/api/` qua client được chuyển tiếp sang server.
+- **Client (Nginx):** http://localhost:3000
+- **Server (Spring Boot):** http://localhost:8080
 
-Có thể đổi cổng và thông tin PostgreSQL trong `.env`; hãy đổi `POSTGRES_PASSWORD` trước khi triển khai ngoài máy cá nhân. Dữ liệu PostgreSQL được giữ trong Docker volume `postgres_data`. Dừng các container bằng `docker compose down` (không xóa volume).
-
-Hiện backend chưa có API và chưa có migration tạo bảng. Compose đặt `SPRING_JPA_HIBERNATE_DDL_AUTO=none`, nên database mới tạo vẫn rỗng; cần bổ sung migration trước khi dùng các entity. Docker build tạm bỏ qua biên dịch test vì `HelloControllerTest` cũ chưa tương thích với dependencies hiện tại.
+Dữ liệu PostgreSQL và Redis được lưu trong Docker volumes; dùng `docker compose down` (không thêm `-v`) để dừng mà không mất dữ liệu.
 
 ## Thanh toán VNPay (sandbox)
 

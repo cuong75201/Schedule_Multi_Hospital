@@ -4,8 +4,12 @@
 **/.env
 **/.env.*
 .git
+.idea
+.vscode
 **/.aws
 **/.codex
 **/.agents
 screenshots
 *.docx
+*.pdf
+*.log

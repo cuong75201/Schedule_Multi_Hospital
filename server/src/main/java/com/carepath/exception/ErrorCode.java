@@ -70,6 +70,8 @@ public enum ErrorCode {
     INVALID_INVOICE_STATE(1057, "The invoice cannot move to the requested status", HttpStatus.CONFLICT),
     CANNOT_MODIFY_OWN_ACCOUNT(1058, "You cannot change the status of your own account", HttpStatus.CONFLICT),
     VNPAY_NOT_CONFIGURED(1059, "VNPay is not configured", HttpStatus.SERVICE_UNAVAILABLE),
+
+    PAYMENT_PROVIDER_NOT_SUPPORTED(1060, "The payment provider is not supported", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;
