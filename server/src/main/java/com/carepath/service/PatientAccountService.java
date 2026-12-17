@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -22,7 +24,10 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carepath.configuration.NotificationTemplateCode;
 import com.carepath.contracts.IPatientAccountService;
+import com.carepath.contracts.IEmail.EmailRequest;
+import com.carepath.entities.enums.NotificationChannel;
 import com.carepath.exception.AppException;
 import com.carepath.exception.ErrorCode;
 import com.carepath.redis.VerifycationCodeStore;
@@ -38,15 +43,13 @@ import lombok.RequiredArgsConstructor;
 public class PatientAccountService implements IPatientAccountService {
     private final UserAccountRepository userRepository;
     private final VerifycationCodeStore verificationCodeStore;
-    private final JavaMailSender mailSender;
+    private final NotificationOutboxService notificationOutboxService;
     private final SecureRandom random = new SecureRandom();
     private static final String HMAC_ALGORITHM = "HmacSHA256";
 
     @Value("${app.otp.hmac-secret}")
     private String otpHmacSecret;
 
-    @Value("${app.mail.from}")
-    private String mailFrom;
 
     @Override
     public void confirmDataResponsibility(String patientId, boolean accepted) {
@@ -157,11 +160,7 @@ public class PatientAccountService implements IPatientAccountService {
         String otp = generateOtp();
         String otpHmac = computeOtpHmac(accountId, email, otp);
         verificationCodeStore.saveOtp(accountId, otpHmac);
-        try {
-            sendOtpEmail(email.strip(), otp);
-        } catch (MessagingException | UnsupportedEncodingException e) {
-            throw new MailPreparationException("Unable to prepare OTP email", e);
-        }
+        sendOtpEmail(otp, account.getPatient().getId());
         return true;
 
     }
@@ -184,63 +183,73 @@ public class PatientAccountService implements IPatientAccountService {
         }
     }
 
-    private void sendOtpEmail(String email, String otp)
-            throws MessagingException, UnsupportedEncodingException {
-        MimeMessage message = mailSender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+    private void sendOtpEmail(String otp, UUID accountId) {
 
-        helper.setFrom(mailFrom, "CarePath");
-        helper.setTo(email);
-        helper.setSubject("Mã xác thực CarePath");
+        NotificationTemplateCode.OTP_Data payload = new NotificationTemplateCode.OTP_Data(otp);
 
-        String html = """
-                <!doctype html>
-                <html lang="vi">
-                <head>
-                  <meta charset="UTF-8">
-                  <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <title>Mã xác thực CarePath</title>
-                </head>
-                <body style="margin:0;padding:0;background-color:#f5f8fc;font-family:Arial,sans-serif">
-                  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0"
-                         style="background-color:#f5f8fc">
-                    <tr>
-                      <td align="center" style="padding:32px 12px">
-                        <!--[if mso]><table role="presentation" width="480" align="center" cellpadding="0"
-                            cellspacing="0" border="0"><tr><td><![endif]-->
-                        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0"
-                               style="max-width:480px;background-color:#ffffff;border:1px solid #cdd9e9">
-                          <tr>
-                            <td style="padding:20px 24px;background-color:#1948a6">
-                              <h1 style="margin:0;color:#ffffff;font-size:22px;line-height:30px">
-                                Xác thực email CarePath
-                              </h1>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:24px;color:#102e70">
-                              <p style="margin:0 0 8px;font-size:16px;line-height:24px">
-                                Mã xác thực của bạn là:
-                              </p>
-                              <p align="center" style="margin:0;padding:12px 16px;background-color:#dce8ff;
-                                        color:#102e70;text-align:center;
-                                        font-size:36px;line-height:44px;font-weight:700;letter-spacing:4px">%s</p>
-                              <p style="margin:20px 0 0;color:#526582;font-size:14px;line-height:22px">
-                                Mã có hiệu lực trong <strong>5 phút</strong>. Không chia sẻ mã này với người khác.
-                              </p>
-                            </td>
-                          </tr>
-                        </table>
-                        <!--[if mso]></td></tr></table><![endif]-->
-                      </td>
-                    </tr>
-                  </table>
-                </body>
-                </html>
-                """.formatted(otp);
+        notificationOutboxService.enqueue(
+            null, // hospitalId
+            accountId.toString(), // patientId
+            NotificationChannel.EMAIL,
+            NotificationTemplateCode.OTP_EMAIL.name(),
+            payload
+        );
 
-        helper.setText(html, true);
-        mailSender.send(message);
+        // MimeMessage message = mailSender.createMimeMessage();
+        // MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+
+        // helper.setFrom(mailFrom, "CarePath");
+        // helper.setTo(email);
+        // helper.setSubject("Mã xác thực CarePath");
+
+        // String html = """
+        //         <!doctype html>
+        //         <html lang="vi">
+        //         <head>
+        //           <meta charset="UTF-8">
+        //           <meta name="viewport" content="width=device-width, initial-scale=1">
+        //           <title>Mã xác thực CarePath</title>
+        //         </head>
+        //         <body style="margin:0;padding:0;background-color:#f5f8fc;font-family:Arial,sans-serif">
+        //           <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0"
+        //                  style="background-color:#f5f8fc">
+        //             <tr>
+        //               <td align="center" style="padding:32px 12px">
+        //                 <!--[if mso]><table role="presentation" width="480" align="center" cellpadding="0"
+        //                     cellspacing="0" border="0"><tr><td><![endif]-->
+        //                 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0"
+        //                        style="max-width:480px;background-color:#ffffff;border:1px solid #cdd9e9">
+        //                   <tr>
+        //                     <td style="padding:20px 24px;background-color:#1948a6">
+        //                       <h1 style="margin:0;color:#ffffff;font-size:22px;line-height:30px">
+        //                         Xác thực email CarePath
+        //                       </h1>
+        //                     </td>
+        //                   </tr>
+        //                   <tr>
+        //                     <td style="padding:24px;color:#102e70">
+        //                       <p style="margin:0 0 8px;font-size:16px;line-height:24px">
+        //                         Mã xác thực của bạn là:
+        //                       </p>
+        //                       <p align="center" style="margin:0;padding:12px 16px;background-color:#dce8ff;
+        //                                 color:#102e70;text-align:center;
+        //                                 font-size:36px;line-height:44px;font-weight:700;letter-spacing:4px">%s</p>
+        //                       <p style="margin:20px 0 0;color:#526582;font-size:14px;line-height:22px">
+        //                         Mã có hiệu lực trong <strong>5 phút</strong>. Không chia sẻ mã này với người khác.
+        //                       </p>
+        //                     </td>
+        //                   </tr>
+        //                 </table>
+        //                 <!--[if mso]></td></tr></table><![endif]-->
+        //               </td>
+        //             </tr>
+        //           </table>
+        //         </body>
+        //         </html>
+        //         """.formatted(otp);
+
+        // helper.setText(html, true);
+        // mailSender.send(message);
     }
 
 

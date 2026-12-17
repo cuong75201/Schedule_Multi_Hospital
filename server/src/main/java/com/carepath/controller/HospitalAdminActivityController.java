@@ -1,6 +1,7 @@
 package com.carepath.controller;
 
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -90,7 +91,7 @@ public class HospitalAdminActivityController {
             String templateCode,
             String status,
             int retryCount,
-            LocalDateTime createdAt,
-            LocalDateTime sentAt) {
+            ZonedDateTime createdAt,
+            ZonedDateTime sentAt) {
     }
 }

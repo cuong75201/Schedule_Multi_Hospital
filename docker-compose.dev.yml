@@ -36,6 +36,7 @@ services:
     image: axllent/mailpit:latest
     ports:
       - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
     expose:
       - "1025"
     networks:
@@ -60,7 +61,7 @@ services:
       OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:-dev-only-carepath-otp-hmac-secret-change-me}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-ZGV2LW9ubHktY2FyZXBhdGgtand0LXNlY3JldC1rZXktMzItYnl0ZXM=}
       JWT_EXPIRED_AT: ${JWT_EXPIRED_AT:-86400}
-      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_HOST: mailpit
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
@@ -76,6 +77,10 @@ services:
       VNPAY_PAY_URL: ${VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:5173/payment/vnpay-return}
       VNPAY_EXPIRE_MINUTES: ${VNPAY_EXPIRE_MINUTES:-15}
+      SEPAY_BANK_CODE: ${SEPAY_BANK_CODE:-}
+      SEPAY_ACCOUNT_NUMBER: ${SEPAY_ACCOUNT_NUMBER:-}
+      SEPAY_API_KEY: ${SEPAY_API_KEY:-}
+      SEPAY_RETURN_URL: ${SEPAY_RETURN_URL:-}
       SERVER_JVM_ARGS: ${SERVER_JVM_ARGS:--agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005}
     ports:
       - "${SERVER_PORT:-8080}:8080"

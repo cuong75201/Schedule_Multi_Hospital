@@ -2,8 +2,9 @@ import { api } from '@/libs/api';
 import type { OnlinePaymentIntent, Payment, VnpayResult } from '@/response/PaymentResponse';
 
 /** provider bỏ trống: server chọn VNPay nếu đã cấu hình, ngược lại cổng giả lập. */
-export const createOnlinePayment = (appointmentId: string, signal?: AbortSignal) =>
+export const createOnlinePayment = (appointmentId: string, provider = 'VNPAY', signal?: AbortSignal) =>
   api.post<OnlinePaymentIntent>(`/appointments/${encodeURIComponent(appointmentId)}/payments/online`, undefined, {
+    params: { provider },
     signal,
   });
 

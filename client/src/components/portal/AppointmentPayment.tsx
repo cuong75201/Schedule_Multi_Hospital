@@ -25,6 +25,7 @@ export function AppointmentPayment({ appointmentId, payable, hasPrice }: Props) 
   const { execute, loading } = useCallApi({ showErrorToast: false });
   const [payment, setPayment] = useState<Payment | null | undefined>(undefined);
   const [error, setError] = useState('');
+  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,12 +44,14 @@ export function AppointmentPayment({ appointmentId, payable, hasPrice }: Props) 
 
   const pay = async () => {
     setError('');
-    const res = await execute(() => createOnlinePayment(appointmentId));
+    const res = await execute(() => createOnlinePayment(appointmentId, payment?.provider === 'SEPAY' ? 'SEPAY' : 'VNPAY'));
     if (!res || 'failed' in res || !res.result) {
       setError(res?.message ?? 'Không thể khởi tạo thanh toán.');
       return;
     }
-    goToPayUrl(res.result.payUrl, navigate);
+    if (res.result.qrCodeUrl) setQrCodeUrl(res.result.qrCodeUrl);
+    else if (res.result.payUrl) goToPayUrl(res.result.payUrl, navigate);
+    else setError('Cổng thanh toán chưa trả về thông tin thanh toán.');
   };
 
   return (
@@ -82,6 +85,7 @@ export function AppointmentPayment({ appointmentId, payable, hasPrice }: Props) 
         )}
       </div>
       {error && <p role="alert" className="font-body text-body-sm text-on-error-container">{error}</p>}
+      {qrCodeUrl && <div className="mt-2 rounded-md border border-outline-variant bg-surface-container-low p-3"><p className="mb-2 font-label text-label-md text-on-surface">Quét VietQR để thanh toán</p><img src={qrCodeUrl} alt="Mã VietQR thanh toán SePay" className="h-56 w-56 rounded bg-white object-contain" /></div>}
     </div>
   );
 }

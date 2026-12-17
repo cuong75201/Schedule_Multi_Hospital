@@ -154,7 +154,32 @@ public class PaymentWalletService implements IPaymentWalletService {
 
         IPaymentGateway gateway = gatewayFactory.getGateway(IPaymentGateway.PaymentProvider.valueOf(provider.toUpperCase()));
 
-        IPaymentGateway.CallbackResult result = gateway.verifyCallback(Map.of(), Map.copyOf(params));
+        Map<String, Object> payload = new java.util.HashMap<>();
+        payload.putAll(params);
+        IPaymentGateway.CallbackResult result = gateway.verifyCallback(Map.of(), payload);
+
+        return processGatewayResult(provider, result, payload);
+    }
+
+    @Override
+    @Transactional
+    public PaymentGatewayResponse handlePaymentGatewayWebhook(String provider, Map<String, String> headers, Map<String, Object> payload) {
+        if (provider == null || provider.isBlank()) throw new AppException(ErrorCode.PAYMENT_PROVIDER_NOT_SUPPORTED);
+        IPaymentGateway gateway;
+        try {
+            gateway = gatewayFactory.getGateway(IPaymentGateway.PaymentProvider.valueOf(provider.toUpperCase()));
+        } catch (IllegalArgumentException e) {
+            throw new AppException(ErrorCode.PAYMENT_PROVIDER_NOT_SUPPORTED);
+        }
+        IPaymentGateway.CallbackResult result = gateway.verifyCallback(headers, payload);
+        if (!result.isSuccess()) {
+            return new PaymentGatewayResponse(result.orderId(), result.transactionId(), result.amount(), false,
+                    "Webhook ignored", PayMentCode.SUCCESS);
+        }
+        return processGatewayResult(provider, result, payload);
+    }
+
+    private PaymentGatewayResponse processGatewayResult(String provider, IPaymentGateway.CallbackResult result, Map<String, Object> payload) {
 
         if (!result.isSuccess()) {
             throw new AppException(ErrorCode.INVALID_KEY);
@@ -165,14 +190,14 @@ public class PaymentWalletService implements IPaymentWalletService {
             return new PaymentGatewayResponse(result.orderId(), result.transactionId(), result.amount(), false, "Order not found or provider mismatch", PayMentCode.NOT_FOUND);
         }
 
-        if (payment.getAmount().compareTo(result.amount()) != 0 || !provider.equalsIgnoreCase(payment.getGatewayProvider())) {
+        if (result.amount() == null || payment.getAmount().compareTo(result.amount()) != 0 || !provider.equalsIgnoreCase(payment.getGatewayProvider())) {
             return new PaymentGatewayResponse(result.orderId(), result.transactionId(), result.amount(), false, "Invalid amount or provider", PayMentCode.INVALID_AMOUNT);
         }
 
         boolean wasPending = payment.getStatus() == PaymentStatus.PENDING;
         boolean success = result.isSuccess();
         String eventId = payment.getGatewayTxnId() + ":" + result.transactionId() + ":" + (success ? "SUCCESS" : "FAILED");
-        processEvent(provider.toUpperCase(), eventId, payment, success, Map.copyOf(params), false);
+        processEvent(provider.toUpperCase(), eventId, payment, success, payload, false);
 
         return 
             wasPending

@@ -1,6 +1,7 @@
 package com.carepath.entities;
 
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.Map;
 
 import org.hibernate.annotations.CreationTimestamp;
@@ -60,7 +61,7 @@ public class NotificationOutboxEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
-    private Map<String, Object> payload;
+    private Object payload;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
@@ -74,9 +75,9 @@ public class NotificationOutboxEntity {
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private ZonedDateTime createdAt;
 
-    private LocalDateTime sentAt;
+    private ZonedDateTime sentAt;
 
     private String errorMessage;
 }

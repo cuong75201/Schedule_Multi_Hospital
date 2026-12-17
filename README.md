@@ -53,6 +53,12 @@ docker compose -f docker-compose.dev.yml --env-file .env.dev up -d --build
 - **PostgreSQL:** `localhost:5432` (`carepath` / `carepath_dev`)
 - **Redis:** `127.0.0.1:6379`
 
+#### Chạy bằng VS Code
+
+1. Tạo `.env.dev` từ `.env.dev.example` nếu chưa có và cài dependencies của client bằng `npm ci` trong thư mục `client`.
+2. Cài extension **Extension Pack for Java** trong VS Code.
+3. Mở Run and Debug, chọn **CarePath (API + Web)** rồi nhấn F5. VS Code khởi động PostgreSQL, Redis và Mailpit qua Docker Compose, sau đó chạy Spring API và Vite. Trang web mở tại `http://localhost:5173`.
+
 Nạp dữ liệu bệnh viện mẫu (sau khi `server` đã khởi động và tạo bảng):
 
 ```bash
@@ -93,3 +99,12 @@ Dữ liệu PostgreSQL và Redis được lưu trong Docker volumes; dùng `dock
 5. Thẻ thử: xem mục "Thông tin thẻ test" trong tài liệu sandbox của VNPay (ngân hàng NCB).
 
 Giới hạn hiện tại: hoàn tiền khi hủy lịch mới chỉ ghi sổ ví và đánh dấu `REFUNDED`; chưa gọi API hoàn tiền của VNPay (hoàn thủ công qua portal VNPay). Nếu VNPay báo thu tiền cho một giao dịch đã bị hủy hoặc hết hạn, server ghi log cảnh báo và lưu sự kiện để đối soát/hoàn tay.
+
+## Thanh toán SePay (VietQR)
+
+1. Cấu hình `SEPAY_BANK_CODE`, `SEPAY_ACCOUNT_NUMBER` và `SEPAY_API_KEY` trên server. Giá trị API key phải khớp API key cấu hình cho webhook trên SePay.
+2. Đặt webhook URL trong SePay là `https://<host-công-khai>/api/payments/SEPAY/webhook`. Endpoint nhận payload JSON và xác thực header `Authorization: Apikey <SEPAY_API_KEY>`.
+3. Bệnh nhân chọn **SePay · VietQR**, quét mã để chuyển khoản đúng số tiền và nội dung QR. Trạng thái trang được làm mới tự động sau khi webhook xác nhận giao dịch.
+4. Cần bật `SEPAY_BANK_CODE`, `SEPAY_ACCOUNT_NUMBER` và `SEPAY_API_KEY` trước khi cung cấp SePay cho người dùng. Webhook chỉ ghi nhận giao dịch tiền vào có đúng mã thanh toán và số tiền.
+
+Khi chạy Docker Compose, điền các biến này trong `.env.dev` hoặc `.env.prod` rồi khởi động bằng lệnh `--env-file` tương ứng. Compose truyền chúng vào container server; khi chạy Spring trực tiếp, `application.properties` cũng tự nạp `.env.dev` ở thư mục dự án hoặc thư mục cha của `server` nếu file có mặt.

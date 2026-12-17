@@ -111,4 +111,6 @@ public interface IPaymentWalletService {
     List<WalletTransaction> listTransactions(UUID hospitalId, String type, ZonedDateTime from, ZonedDateTime to);
 
     PaymentGatewayResponse handlePaymentGatewayCallback(String provider, Map<String, String> params);
+
+    PaymentGatewayResponse handlePaymentGatewayWebhook(String provider, Map<String, String> headers, Map<String, Object> payload);
 }

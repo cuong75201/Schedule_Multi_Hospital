@@ -80,6 +80,17 @@ public class PaymentController {
             .build();
     }
 
+    @PostMapping("/payments/{provider}/webhook")
+    public Map<String, Boolean> handleWebhook(
+        @PathVariable("provider") String provider,
+        @RequestHeader Map<String, String> headers,
+        @RequestBody Map<String, Object> payload
+    ) {
+        paymentService.handlePaymentGatewayWebhook(provider, headers, payload);
+        // SePay retries unless the response body explicitly acknowledges receipt.
+        return Map.of("success", true);
+    }
+
     @GetMapping("/payments/vnpay/callback")
     public Map<String, String> handleVnpayIpn(
         @RequestParam Map<String, String> params

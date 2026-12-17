@@ -1,0 +1,34 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+
+    {
+      "type": "java",
+      "name": "CarePath API",
+      "request": "launch",
+      "mainClass": "com.carepath.App",
+      // "projectName": "server",
+      "cwd": "${workspaceFolder}/server"
+    },
+    {
+      "type": "node-terminal",
+      "name": "CarePath Web (Vite)",
+      "request": "launch",
+      "command": "npm run dev -- --host 0.0.0.0",
+      "cwd": "${workspaceFolder}/client",
+      "serverReadyAction": {
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "CarePath (API + Web)",
+      "configurations": ["CarePath API", "CarePath Web (Vite)"],
+      "preLaunchTask": "carepath: start local dependencies",
+      "stopAll": true
+    }
+  ]
+}

@@ -11,12 +11,13 @@ export type Payment = {
   amount: number;
   gatewayTxnId: string | null;
   paidAt: string | null;
-  provider: 'VNPAY' | 'MOCK' | null;
+  provider: 'VNPAY' | 'SEPAY' | 'MOCK' | null;
 };
 
 export type OnlinePaymentIntent = {
   payment: Payment;
-  payUrl: string;
+  payUrl: string | null;
+  qrCodeUrl?: string | null;
 };
 
 export type VnpayResult = {

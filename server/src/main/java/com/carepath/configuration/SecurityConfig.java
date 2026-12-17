@@ -47,7 +47,7 @@ public class SecurityConfig {
     private List<String> allowedOrigins = List.of("http://localhost:5173", "http://localhost:3000");
 
     private final String[] PUBLISH_ENDPOINTS = { "/api/users", "/api/auth/login", "/api/auth/login-admin",
-            "/api/auth/google", "/api/payments/webhook", "/api/payments/vnpay/return" };
+            "/api/auth/google", "/api/payments/webhook", "/api/payments/vnpay/return", "/api/payments/sepay/webhook" };
     private final String[] GET_PUBLISH_ENDPOINTS = { "/api/payments/vnpay/ipn", "/api/hospitals",
             "/api/hospitals/{hospitalId}",
             "/api/hospitals/{hospitalId}/services",

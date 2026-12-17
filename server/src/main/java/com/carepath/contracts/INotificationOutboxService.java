@@ -2,9 +2,12 @@ package com.carepath.contracts;
 
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 
 import com.carepath.entities.enums.NotificationChannel;
 import com.carepath.entities.enums.NotificationStatus;
+
+import lombok.Builder;
 
 /**
  * INotificationOutboxService: Triển khai Transactional Outbox Pattern để quản lý hàng đợi
@@ -31,7 +34,7 @@ public interface INotificationOutboxService {
             String patientId,    // Có thể null
             NotificationChannel channel,      // SMS | EMAIL | PUSH (khớp NotificationChannel enum)
             String templateCode,
-            String payload       // Chuỗi JSON truyền vào mẫu thông báo (khớp NotificationOutbox.payload)
+            Object payload       // Chuỗi JSON truyền vào mẫu thông báo (khớp NotificationOutbox.payload)
     );
 
     /**
@@ -63,13 +66,14 @@ public interface INotificationOutboxService {
     );
 
 
+    @Builder
     record NotificationOutbox(
             Long id, 
             String hospitalId,
             String patientId,
             NotificationChannel channel,     
             String templateCode,
-            String payload,      // JSON string
+            Object payload,      // JSON string
             NotificationStatus status,       
             int retryCount,
             ZonedDateTime createdAt,
