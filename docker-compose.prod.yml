@@ -118,6 +118,16 @@ services:
     networks:
       - carepath-prod-net
 
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    networks:
+      - carepath-prod-net
+
+
 volumes:
   postgres_prod_data:
   redis_prod_data:
